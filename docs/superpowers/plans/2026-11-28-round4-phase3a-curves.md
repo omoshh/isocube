@@ -224,6 +224,29 @@
 - [ ] **Step 4: Run** the full suite, `npx tsc --noEmit`, `npm run build`, `npm run e2e` — PASS. Try on desktop: open Curves 1 #1, draw the answer, Check → solved; the ⟲ back picture shows.
 - [ ] **Step 5: Commit** (data separate from code): `feat: Curves sets in Views (version 4.6)` and `data: Curves 1–3 puzzles`.
 
+### Task 8b: Bigger arcs in Draw (owner, 2026-11-28: "up to 6" cells across)
+
+**Files:**
+- Modify: `src/core/arcs.ts` (radius type, `arcsThrough` radii option)
+- Modify: `src/ui/grid/IsoGrid.ts` (`free.radii`), `src/ui/screens/draw.ts` (all radii)
+- Test: `tests/core/arcs.test.ts`, `tests/ui/grid.test.ts`
+
+**Interfaces:**
+- Produces:
+  - `export type Radius = 0.5 | 1 | 1.5 | 2 | 2.5 | 3`; `Arc.r`, `Circle.r`, `eighthPoint(…, r: Radius, …)` use it; `parse` accepts any of them.
+  - `arcsThrough(p, q, radii: readonly Radius[] = [1, 0.5])` — the default keeps today's Views behaviour; same sort order (fewest eighths first, then lower on screen, then plane z, y, x).
+  - IsoGrid `free: { half; mids?; radii?: readonly Radius[] }`; tap and dot drag use `radii` (default `[1, 0.5]`). Draw passes `[3, 2.5, 2, 1.5, 1, 0.5]`; Views passes nothing.
+- Rules: Views keeps radius ½ and 1 only (puzzles never need more). Keys keep their format (`A<plane>|<centre>|<r>|<k>`); old saved arcs load unchanged. Cylinder drag (`extrude`) works for every radius.
+
+- [ ] **Step 1: Write failing tests:**
+  - `arcsThrough(p, q, [3, 2.5, 2, 1.5, 1, 0.5])` for p = grid dot (0,0), q = `eighthPoint('z', {t:3,m:0}... )` chosen so only a radius-3 circle joins them: holds an arc with r = 3; `arcsThrough(p, q)` (default radii) holds none.
+  - `eighthPoint('z', {t:0,m:0}, 1.5, 1)` has √2 parts that are multiples of 0.25 and round-trips through `ptKey`/`parsePt`.
+  - grid.test: in a Draw grid, tapping 2 points 6 steps apart on one line makes a half circle of radius 3; in a Views grid the same taps make no arc.
+- [ ] **Step 2: Run** `npx vitest run tests/core/arcs.test.ts tests/ui/grid.test.ts --maxWorkers=3` — FAIL.
+- [ ] **Step 3: Implement.**
+- [ ] **Step 4: Run** the full suite — PASS. Try in the browser: Draw, arc tool, a radius-3 circle and a cylinder drag from its centre.
+- [ ] **Step 5: Commit** `feat: arcs up to radius 3 in Draw`.
+
 ### Task 9: Final review, merge, deploy
 
 - [ ] **Step 1:** Final whole-branch review (most capable model) against the spec.

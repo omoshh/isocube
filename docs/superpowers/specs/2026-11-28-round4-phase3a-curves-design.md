@@ -129,3 +129,8 @@ Phase 3 brings curved pieces. The owner split it on 2026-11-28:
 - Whether the Curves generator is a new script or a size option of `scripts/gen-slopes.ts`.
 - How many pieces per puzzle, per size.
 - Order of tasks, as long as each task ends with passing tests and the phase merges only when it works end to end.
+
+## Amendment 2026-11-28 (owner)
+
+Draw mode's arc tool gets bigger circles, "up to 6" cells across: radii ½, 1, 1½, 2, 2½, 3 **(builder's call: half steps)**.
+Views keeps radius ½ and 1 (puzzles never need more). Plan Task 8b; ships in 4.6.
