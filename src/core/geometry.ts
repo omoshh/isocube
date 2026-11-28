@@ -35,17 +35,25 @@ export const segEnds = (k: SegKey): [Pt, Pt] => { const [a, b] = k.split('|'); r
 
 const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : Math.abs(a))
 
-/** Drawn line → stored pieces, split at every lattice point on it (so unit and round 3 diagonal keys stay as they were). */
+/** The lattice direction of a line whose ends have the same √2 parts and a rational step along one of ISO_DIRS, else null. */
+export function latticeDir(a: Pt, b: Pt): Pt | null {
+  if ((a.rt ?? 0) !== (b.rt ?? 0) || (a.rm ?? 0) !== (b.rm ?? 0)) return null
+  const dt = b.t - a.t, dm = b.m - a.m
+  return ISO_DIRS.find(d => dt * d.m - dm * d.t === 0) ?? null
+}
+
+/** Drawn line → stored pieces, split at every lattice point on it (so unit and round 3 diagonal keys stay as they were).
+ *  A line with √2 parts is split the same way on its rational parts when it lies in a lattice direction. */
 export function linePieces({ a, b }: Line): SegKey[] {
   if (samePt(a, b)) return []
-  const half = (p: Pt) => rational(p) && Number.isInteger(2 * p.t) && Number.isInteger(2 * p.m)
-  // shortcut: a line with a √2 end is not split at points it passes through; upgrade if an answer ever needs such a line in two parts
-  if (!half(a) || !half(b)) return [segKey(a, b)]
+  const half = (p: Pt) => Number.isInteger(2 * p.t) && Number.isInteger(2 * p.m)
+  const sq = !rational(a) || !rational(b)
+  if (!half(a) || !half(b) || (sq && !latticeDir(a, b))) return [segKey(a, b)]
   const A = [2 * a.t, 2 * a.m], D = [2 * (b.t - a.t), 2 * (b.m - a.m)], g = gcd(D[0], D[1])
   const cuts: Pt[] = [a]
   for (let i = 1; i < g; i++) {
     const T = A[0] + D[0] / g * i, M = A[1] + D[1] / g * i
-    if (T % 2 === 0 && M % 2 === 0) cuts.push({ t: T / 2 + 0, m: M / 2 + 0 })
+    if (T % 2 === 0 && M % 2 === 0) cuts.push({ ...(sq ? { rt: a.rt, rm: a.rm } : {}), t: T / 2 + 0, m: M / 2 + 0 })
   }
   cuts.push(b)
   return cuts.slice(1).map((q, i) => segKey(cuts[i], q))

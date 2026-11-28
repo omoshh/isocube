@@ -1,4 +1,4 @@
-import { ptKey, samePt, segEnds, toUV, type GPt, type Line, type Pt, type SegKey } from './geometry'
+import { latticeDir, ptKey, samePt, segEnds, toUV, type GPt, type Line, type Pt, type SegKey } from './geometry'
 
 const S = Math.sqrt(3) / 2
 type UV = { u: number; v: number }
@@ -98,4 +98,32 @@ export function snapDragSquare(start: GPt, end: GPt): { a: GPt; b: GPt } | null 
   const dx = end.x - a.x, dy = end.y - a.y
   const b = Math.abs(dx) >= Math.abs(dy) ? { x: a.x + Math.round(dx) + 0, y: a.y } : { x: a.x, y: a.y + Math.round(dy) + 0 }
   return b.x === a.x && b.y === a.y ? null : { a, b }
+}
+
+/** Forms f(t, m) of the 3 families of lattice lines f = whole number. */
+const FAMILIES: readonly [number, number][] = [[1, 0], [0, 1], [1, 1]]
+
+/** Every point where a drawn √2 line (in a lattice direction) crosses a lattice line of the other 2 directions, strictly inside the line. Exact. */
+export function silhouetteCrossings(lines: SegKey[]): Pt[] {
+  const out = new Map<string, Pt>()
+  for (const key of lines) {
+    let [a, b] = segEnds(key)
+    const d = latticeDir(a, b), rt = a.rt ?? 0, rm = a.rm ?? 0
+    if (!d || (!rt && !rm)) continue
+    const along = (p: Pt, q: Pt) => (d.t ? q.t - p.t : q.m - p.m) / (d.t || d.m)
+    if (along(a, b) < 0) [a, b] = [b, a]
+    const len = along(a, b)
+    for (const [ft, fm] of FAMILIES) {
+      const fd = ft * d.t + fm * d.m
+      if (!fd) continue // parallel to the line
+      const fr = ft * a.t + fm * a.m, fs = ft * rt + fm * rm, v = fr + fs * Math.SQRT2
+      for (let k = Math.floor(v - Math.abs(len) - 2); k <= Math.ceil(v + Math.abs(len) + 2); k++) {
+        const sr = (k - fr) / fd, ss = -fs / fd, s = sr + ss * Math.SQRT2
+        if (s <= 1e-9 || s >= len - 1e-9) continue
+        const p = { t: a.t + sr * d.t + 0, m: a.m + sr * d.m + 0, rt: rt + ss * d.t + 0, rm: rm + ss * d.m + 0 }
+        if (!samePt(p, a) && !samePt(p, b)) out.set(ptKey(p), p)
+      }
+    }
+  }
+  return [...out.values()]
 }

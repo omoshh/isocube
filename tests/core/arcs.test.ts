@@ -47,7 +47,7 @@ describe('arcs', () => {
   it('extrude a full top circle 2 cells up: a cylinder', () => {
     const r = extrude(full, { plane: 'z', c: { t: 0, m: 0 }, r: 1 }, 2)
     expect(r.arcs).toEqual(arcPieces({ plane: 'z', c: { t: 0, m: 2 }, r: 1, k0: 0, n: 8 }))
-    expect(r.lines.flatMap(linePieces).sort()).toEqual(['0~-1:0~0.5|0~-1:2~0.5', '0~1:0~-0.5|0~1:2~-0.5'])
+    expect(r.lines.flatMap(linePieces).sort()).toEqual(['0~-1:0~0.5|0~-1:1~0.5', '0~-1:1~0.5|0~-1:2~0.5', '0~1:0~-0.5|0~1:1~-0.5', '0~1:1~-0.5|0~1:2~-0.5'])
   })
   it('extrude a half circle: side lines only where the arc reaches', () => {
     const half = arcPieces({ plane: 'z', c: { t: 0, m: 0 }, r: 1, k0: 0, n: 3 }) // eighths 0 to 3

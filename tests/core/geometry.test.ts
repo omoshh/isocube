@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest'
+import { eighthPoint } from '../../src/core/arcs'
 import { proj, segKey, segEnds, linePieces, ptKey, toUV, samePt, segTriangles, triEdges, triAt, triNeighbours, gridSegKey } from '../../src/core/geometry'
 
 test('proj matches the page', () => { expect(proj(1,0,0)).toEqual({t:1,m:0}); expect(proj(0,1,0)).toEqual({t:-1,m:1}); expect(proj(0,0,1)).toEqual({t:0,m:1}) })
@@ -9,7 +10,7 @@ test('linePieces splits at lattice points only', () => {
   expect(linePieces({ a: { t: 0, m: 0 }, b: { t: 2, m: 2 } })).toEqual(['0:0|1:1', '1:1|2:2']) // round 3 diagonal keys
   expect(linePieces({ a: { t: 0, m: 0 }, b: { t: 3, m: 1 } })).toEqual(['0:0|3:1'])
   expect(linePieces({ a: { t: 0.5, m: 0 }, b: { t: 2.5, m: 0 } })).toEqual(['0.5:0|1:0', '1:0|2:0', '2.5:0|2:0'])
-  expect(linePieces({ a: { t: 0, m: 0, rt: 1 }, b: { t: 0, m: 2, rt: 1 } })).toEqual(['0~1:0~0|0~1:2~0'])
+  expect(linePieces({ a: { t: 0, m: 0, rt: 1 }, b: { t: 0, m: 2, rt: 1 } })).toEqual(['0~1:0~0|0~1:1~0', '0~1:1~0|0~1:2~0'])
   expect(linePieces({ a: { t: 1, m: 1 }, b: { t: 1, m: 1 } })).toEqual([])
 })
 test('irrational point keys round-trip and project exactly', () => {
@@ -39,4 +40,10 @@ test('triAt finds the triangle containing a point', () => {
 test('gridSegKey', () => {
   expect(gridSegKey({x:0,y:0},{x:1,y:0})).toBe(gridSegKey({x:1,y:0},{x:0,y:0}))
   expect(() => gridSegKey({x:0,y:0},{x:1,y:1})).toThrow()
+})
+
+test('linePieces splits a √2 lattice line at whole steps', () => {
+  const p = eighthPoint('z', { t: 0, m: 0 }, 0.5, 1)
+  expect(linePieces({ a: p, b: { ...p, m: p.m + 2 } })).toEqual([segKey(p, { ...p, m: p.m + 1 }), segKey({ ...p, m: p.m + 1 }, { ...p, m: p.m + 2 })])
+  expect(linePieces({ a: p, b: { ...p, t: p.t + 1, m: p.m + 2 } })).toHaveLength(1) // not a lattice direction
 })

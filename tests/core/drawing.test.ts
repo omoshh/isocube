@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import { DrawingEditor, type Bounds, type Drawing } from '../../src/core/drawing'
 import type { Arc } from '../../src/core/arcs'
-import { triAt, triEdges, triNeighbours, segEnds, toUV, type Line, type Pt } from '../../src/core/geometry'
+import { segKey, triAt, triEdges, triNeighbours, segEnds, toUV, type Line, type Pt } from '../../src/core/geometry'
 import { polyArea } from '../../src/core/areas'
 
 const B: Bounds = { t0: -10, t1: 10, v0: -10, v1: 10 }
@@ -171,3 +171,11 @@ describe('add (round 4)', () => {
   })
 })
 
+
+it('old √2-end keys still erase', () => {
+  const p = { t: 0, m: 0, rt: 0, rm: 0.25 }, key = segKey(p, { ...p, m: 2 })
+  const e = new DrawingEditor({ lines: [key], fills: {} }, B, () => {})
+  expect(e.drawing.lines).toEqual([key])
+  e.erase(key)
+  expect(e.drawing.lines).toEqual([])
+})

@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest'
 import { readdirSync, readFileSync } from 'node:fs'
-import { snapDragIso, snapFreehandIso, snapDragSquare, snapPoint, snapFree, lineMidpoints } from '../../src/core/snap'
+import { snapDragIso, snapFreehandIso, snapDragSquare, snapPoint, snapFree, lineMidpoints, silhouetteCrossings } from '../../src/core/snap'
+import { eighthPoint } from '../../src/core/arcs'
+import { ptKey, segKey } from '../../src/core/geometry'
 
 const S = Math.sqrt(3) / 2
 const dir = 'tests/fixtures/strokes/'
@@ -56,5 +58,20 @@ describe('snap', () => {
   it('lineMidpoints: exact middle of each drawn piece, once', () => {
     expect(lineMidpoints(['0:0|0:1', '0:0|1:1', '0:0|0:1'])).toEqual([{ t: 0, m: 0.5 }, { t: 0.5, m: 0.5 }])
     expect(lineMidpoints(['0~1:0~0|0~1:2~0'])).toEqual([{ t: 0, m: 1, rt: 1, rm: 0 }])
+  })
+})
+
+describe('silhouetteCrossings', () => {
+  it('crosses a vertical √2 line where m or t + m is whole', () => {
+    const p = eighthPoint('z', { t: 0, m: 0 }, 0.5, 1) // t 0, m 0.25√2
+    const got = silhouetteCrossings([segKey(p, { ...p, m: p.m + 2 })]).map(ptKey).sort()
+    // m whole at 1 and 2 (t = 0 is itself a lattice line, so t + m = m gives the same points)
+    expect(got).toEqual(['0:1', '0:2'])
+    expect(silhouetteCrossings([segKey({ t: 0, m: 0 }, { t: 0, m: 2 })])).toEqual([])
+  })
+  it('keeps t and rt on a sloped line and crosses t whole and m whole', () => {
+    const q = { t: 0, m: 0, rt: 0.5, rm: 0 } // t = 0.5√2 ≈ 0.707
+    const got = silhouetteCrossings([segKey(q, { ...q, m: 3 })]).map(ptKey).sort()
+    expect(got).toEqual(['0~0.5:1~-0.5', '0~0.5:1~0', '0~0.5:2~-0.5', '0~0.5:2~0', '0~0.5:3~-0.5'])
   })
 })
