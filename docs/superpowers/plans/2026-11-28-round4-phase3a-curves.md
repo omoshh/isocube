@@ -239,7 +239,7 @@
 - Rules: Views keeps radius ½ and 1 only (puzzles never need more). Keys keep their format (`A<plane>|<centre>|<r>|<k>`); old saved arcs load unchanged. Cylinder drag (`extrude`) works for every radius.
 
 - [ ] **Step 1: Write failing tests:**
-  - `arcsThrough(p, q, [3, 2.5, 2, 1.5, 1, 0.5])` for p = grid dot (0,0), q = `eighthPoint('z', {t:3,m:0}... )` chosen so only a radius-3 circle joins them: holds an arc with r = 3; `arcsThrough(p, q)` (default radii) holds none.
+  - `arcsThrough({t:0,m:0}, {t:6,m:0}, [3, 2.5, 2, 1.5, 1, 0.5])` (6 steps apart along X: only a radius-3 circle centred at {t:3,m:0} joins them) holds half circles with r = 3 and no other radius; `arcsThrough({t:0,m:0}, {t:6,m:0})` (default radii) is empty.
   - `eighthPoint('z', {t:0,m:0}, 1.5, 1)` has √2 parts that are multiples of 0.25 and round-trips through `ptKey`/`parsePt`.
   - grid.test: in a Draw grid, tapping 2 points 6 steps apart on one line makes a half circle of radius 3; in a Views grid the same taps make no arc.
 - [ ] **Step 2: Run** `npx vitest run tests/core/arcs.test.ts tests/ui/grid.test.ts --maxWorkers=3` — FAIL.
