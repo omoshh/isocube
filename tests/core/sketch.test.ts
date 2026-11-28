@@ -5,7 +5,8 @@ import type { PuzzleFile } from '../../src/core/generator'
 import { computeEdges, HeightMap } from '../../src/core/shape'
 import { shapeEdges } from '../../src/core/sketch'
 import { silhouetteCrossings } from '../../src/core/snap'
-import { rotateShape, type Shape } from '../../src/core/solid'
+import { rotateShape, type Round, type Shape } from '../../src/core/solid'
+import { fairShape } from '../../src/core/visibility'
 
 const file: PuzzleFile = JSON.parse(readFileSync('public/puzzles.json', 'utf8'))
 const key = (t: number, m: number, t2: number, m2: number) => linePieces({ a: { t, m }, b: { t: t2, m: m2 } })
@@ -92,6 +93,26 @@ describe('round pieces', () => {
     const e = shapeEdges(rotateShape(stack), { clip: true })
     for (const k of clipped) expect(e.shape).toContain(k)
     expect([...e.shape].sort()).toEqual(stackAnswer.sort())
+  })
+  it('a lone floor roof: both end half ellipses (far end: the eighths facing the viewer), base edges, 1 silhouette', () => {
+    // hand-worked: the near end (x = 0 or y = 0) shows all 4 eighths, the far end only 1–3 (eighth 0 faces away);
+    // the silhouette is at eighth point 1 (normal ⊥ view): the half circle holds only that one, the base edge is the
+    // other side; the base edges under the curved face and the back one are hidden
+    const arcs = (pl: string, near: string, far: string) => [0, 1, 2, 3].map(k => `A${pl}|${near}|1|${k}`).concat([1, 2, 3].map(k => `A${pl}|${far}|1|${k}`))
+    const cases: [Extract<Round, { kind: 'roof' }>, string[]][] = [
+      [{ kind: 'roof', x: 0, y: 0, len: 1, axis: 'x' }, [...arcs('x', '-1:1', '0:1'), '-1:1|-2:2', '-1:1|0:0', '0:0|1:0', '-1~-0.5:1~1|0~-0.5:1~1']],
+      [{ kind: 'roof', x: 0, y: 0, len: 2, axis: 'x' }, [...arcs('x', '-1:1', '1:1'), '-1:1|-2:2', '-1:1|0:0', '0:0|1:0', '1:0|2:0', '-1~-0.5:1~1|0~-0.5:1~1', '0~-0.5:1~1|1~-0.5:1~1']],
+      [{ kind: 'roof', x: 0, y: 0, len: 1, axis: 'y' }, [...arcs('y', '1:0', '0:1'), '-1:1|0:0', '0:0|1:0', '1:0|2:0', '0~0.5:1~0.5|1~0.5:0~0.5']],
+      [{ kind: 'roof', x: 0, y: 0, len: 2, axis: 'y' }, [...arcs('y', '1:0', '-1:2'), '-1:1|-2:2', '-1:1|0:0', '0:0|1:0', '1:0|2:0', '-1~0.5:2~0.5|0~0.5:1~0.5', '0~0.5:1~0.5|1~0.5:0~0.5']],
+    ]
+    for (const [c, want] of cases) {
+      const [w, h] = c.axis === 'x' ? [c.len, 2] : [2, c.len]
+      const s: Shape = { hm: new HeightMap(w, h, Array(w * h).fill(0)), ramps: [], curves: [c] }
+      const e = shapeEdges(s)
+      expect([...e.shape].sort()).toEqual(want.sort())
+      expect(e.partial).toBe(false)
+      expect(fairShape(s, 3)).toBe(true)
+    }
   })
   it('partly hidden seams do not make the picture partial', () => {
     // a 2×2 cylinder on 4 columns: the seams between the column tops run under it
