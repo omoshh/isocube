@@ -195,7 +195,7 @@ function view1(sc: ReturnType<typeof scene>, v: AxisView, covered: Map<string, b
     if (m > 2) ts.subarray(0, m).sort()
     let kinds = 0, both = true // kinds: 1 nothing, 2 seam, 4 line
     for (let j = 1; j < m; j++) {
-      if (ts[j] === ts[j - 1]) continue
+      if (ts[j] - ts[j - 1] < 1e-6) continue // equal (or a float twin of a crossing)
       const M = Math.round((ts[j - 1] + ts[j]) * 60), U = px * S + dx * M, V = py * S + dy * M // midpoint, ×S
       const L = seen(U - dy, V + dx), lid = seenId, Rt = seen(U + dy, V - dx)
       if (!L || !Rt) both = false
@@ -206,16 +206,36 @@ function view1(sc: ReturnType<typeof scene>, v: AxisView, covered: Map<string, b
     if (mixed) partial = true
     if (kinds & 4) { const k = pieceKey(pieces[n + 4], px, py, dx, dy); keys.add(mixed ? k + '#p' : k) }
   }
-  // an arc eighth: sampled inside and outside (1/120 off) at its middle and a quarter eighth in from each end (nearer
-  // its ends, where it touches a grid line, the outside sample would land in the next cell)
-  // shortcut: a crossing within a quarter eighth of an arc's end goes unseen; split arcs at crossings if a puzzle needs it
+  // an arc eighth: split where the view's edges and other circles cross it (in floats), each part judged inside and
+  // outside its middle; the offset (≤ 1/120) stays under half the gap to a tangent line at the part's end
   if (arcs) for (const k of arcs) {
-    const [c, rs, es] = k.slice(1).split('|'), [cx, cy] = c.split(':').map(Number), r = +rs, e = +es
+    const [c, rs, es] = k.slice(1).split('|'), [cx, cy] = c.split(':').map(Number), r = +rs, a0 = (+es * Math.PI) / 4
+    const as = [a0, a0 + Math.PI / 4]
+    const add = (X: number, Y: number) => {
+      let a = Math.atan2(cy - Y, X - cx)
+      if (a < 0) a += 2 * Math.PI
+      if (a > a0 + 1e-9 && a < a0 + Math.PI / 4 - 1e-9) as.push(a)
+    }
+    for (let e = 0; e < ne; e += 4) {
+      const ex = edges[e + 2], ey = edges[e + 3], fx = edges[e] - cx, fy = edges[e + 1] - cy
+      const qa = ex * ex + ey * ey, qb = fx * ex + fy * ey, disc = qb * qb - qa * (fx * fx + fy * fy - r * r)
+      if (disc < 0) continue
+      for (const t of [(-qb - Math.sqrt(disc)) / qa, (-qb + Math.sqrt(disc)) / qa]) if (t >= 0 && t <= 1) add(edges[e] + t * ex, edges[e + 1] + t * ey)
+    }
+    for (let e = 0; e < nc; e += 3) {
+      const dx = circles[e] - cx, dy = circles[e + 1] - cy, r2 = circles[e + 2], d = Math.hypot(dx, dy)
+      if (!d || d > r + r2 || d < Math.abs(r - r2)) continue
+      const a = (r * r - r2 * r2 + d * d) / (2 * d), h = Math.sqrt(Math.max(0, r * r - a * a)), bx = cx + (a * dx) / d, by = cy + (a * dy) / d
+      add(bx - (h * dy) / d, by + (h * dx) / d)
+      add(bx + (h * dy) / d, by - (h * dx) / d)
+    }
+    as.sort((p, q) => p - q)
     let kinds = 0, both = true
-    for (const f of [0.25, 0.5, 0.75]) {
-      const a = ((e + f) * Math.PI) / 4, cos = Math.cos(a), sin = -Math.sin(a)
+    for (let j = 1; j < as.length; j++) {
+      if (as[j] - as[j - 1] < 1e-6) continue
+      const a = (as[j - 1] + as[j]) / 2, cos = Math.cos(a), sin = -Math.sin(a), off = Math.min(1 / 120, (r * (1 - Math.cos((as[j] - as[j - 1]) / 2))) / 2)
       const pt = (d: number) => seen(Math.round((cx + d * cos) * S), Math.round((cy + d * sin) * S))
-      const L = pt(r - 1 / 120), lid = seenId, Rt = pt(r + 1 / 120)
+      const L = pt(r - off), lid = seenId, Rt = pt(r + off)
       if (!L || !Rt) both = false
       kinds |= !L && !Rt ? 1 : !L || !Rt ? 4 : L !== Rt ? 4 : lid === seenId ? 1 : 2
     }

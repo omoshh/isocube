@@ -158,10 +158,19 @@ describe('round pieces', () => {
   it('a roof behind another, shifted one row, shows its half circle in part', () => {
     const v = exactViews({ hm: new HeightMap(2, 3, [0, 0, 0, 0, 0, 0]), ramps: [], curves: [roof, { kind: 'roof', x: 1, y: 1, len: 1, axis: 'x' }] }, 1)
     // the back circle (centre 1:1) crosses the front one at 60°: eighth 0 is hidden, eighth 1 shows from 60° on
-    expect(v.side).not.toContain('C1:1|1|0')
-    expect(v.side).toContain('C1:1|1|1#p')
-    expect(v.side).toContain('C1:1|1|2')
-    expect(v.side).toContain('C2:1|1|2')
+    // the front circle crosses the back one at 120°: both sides of that point are lines, so its eighth 2 stays whole
+    expect(sorted(v.side)).toEqual(['0:1|1:1', '1:1|2:1', '2:1|3:1', 'C1:1|1|1#p', 'C1:1|1|2', 'C1:1|1|3',
+      'C2:1|1|0', 'C2:1|1|1', 'C2:1|1|2', 'C2:1|1|3'])
+    expect(v.partial).toBe(true)
+  })
+  it('a ramp diagonal crossing a roof circle 8° from an eighth end makes the eighth partial', () => {
+    // slope ½ meets the r = 1 circle at a 3-4-5 point (53.13°): eighth 1 shows only from there to 90°
+    const s: Shape = { hm: new HeightMap(2, 2, [0, 0, 0, 0]), ramps: [{ x: 0, y: 0, len: 2, dir: 'E' }], curves: [{ kind: 'roof', x: 0, y: 1, len: 1, axis: 'y' }] }
+    expect(validShape(s, 1)).toBe(true)
+    const v = exactViews(s, 1)
+    expect(v.front).not.toContain('C1:1|1|0')
+    expect(v.front).toContain('C1:1|1|1#p')
+    expect(v.front).not.toContain('C1:1|1|1')
     expect(v.partial).toBe(true)
   })
 })
