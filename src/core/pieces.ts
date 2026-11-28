@@ -224,7 +224,7 @@ export const roundPiece = (r: Round): { t: PieceType; p: Omit<Placed, 'z'> } => 
   ? { t: r.d === 1 ? CYL1 : CYL2, p: { x: r.x, y: r.y, len: r.d, dir: 'E' } }
   : { t: ROOF, p: { x: r.x, y: r.y, len: r.len, dir: r.axis === 'x' ? 'E' : 'N' } }
 
-export const PIECES: PieceType[] = [CUBE, RAMP]
+export const PIECES: PieceType[] = [CUBE, RAMP, CYL1, CYL2, ROOF]
 
 /**
  * Where lattice piece (px, py) + t·(dx, dy) crosses segment (ex, ey) + s·(fx, fy) inside the piece, as 60·t, or −1.

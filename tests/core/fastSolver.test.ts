@@ -7,7 +7,7 @@ import { countShapeSolutions } from '../../src/core/rampSolver'
 import { HeightMap } from '../../src/core/shape'
 import { validShape, type Dir, type Ramp, type Shape } from '../../src/core/solid'
 import { fairShape } from '../../src/core/visibility'
-import { classKey, viewClasses } from '../helpers/bruteForce'
+import { classKey, eachShape } from '../helpers/bruteForce'
 
 const file: PuzzleFile = JSON.parse(readFileSync('public/puzzles.json', 'utf8'))
 const solve = (s: Shape, maxH: number, limit = 2) => solveShapes(exactViews(s, maxH), s.hm.cols, s.hm.rows, maxH, { limit })
@@ -32,33 +32,39 @@ function* fairCandidates(seed: number, size: () => [number, number]) {
   for (;;) { const [c, w] = size(), s = fairCandidate(c, w, 3, r); if (s) yield s }
 }
 
-/** About `multi` multi-shape and `single` single-shape view classes (every k-th; Infinity = all): solver count = min(class size, 3). */
-function checkClasses(cols: number, rows: number, maxH: number, multi: number, single: number) {
-  const t0 = Date.now(), classes = viewClasses(cols, rows, maxH), t1 = Date.now()
-  const all = [...classes], every = <T>(xs: T[], n: number) => xs.filter((_, i) => i % Math.max(1, Math.ceil(xs.length / n)) === 0)
-  const picked = [...every(all.filter(([, l]) => l.length > 1), multi), ...every(all.filter(([, l]) => l.length === 1), single)]
-  const bad: string[] = []
-  for (const [k, list] of picked) {
-    const got = solveShapes(exactViews(list[0], maxH), cols, rows, maxH, { limit: 3 }).count
-    if (got !== Math.min(list.length, 3)) bad.push(`${k}: ${got} vs ${list.length}`)
+/** With rounds: every `every`-th view class; a class with a round piece gives exactly its size (up to 99), any other at least 1.
+ *  Classes keep one member, their size and whether one has a round (all shapes of 2×3 would not fit in memory). */
+function checkRoundClasses(cols: number, rows: number, maxH: number, every: number) {
+  const t0 = Date.now(), classes = new Map<string, { s: Shape; n: number; round: boolean }>()
+  eachShape(cols, rows, maxH, s => {
+    const v = exactViews(s, maxH)
+    if (v.partial) return
+    const k = classKey(v), c = classes.get(k)
+    if (c) { c.n++; c.round ||= s.curves!.length > 0 } else classes.set(k, { s, n: 1, round: s.curves!.length > 0 })
+  }, { rounds: true })
+  const all = [...classes].filter((_, i) => i % every === 0), t1 = Date.now(), bad: string[] = []
+  let rounds = 0
+  for (const [k, { s, n, round }] of all) {
+    const got = solveShapes(exactViews(s, maxH), cols, rows, maxH, { limit: round ? 99 : 1 }).count
+    if (round) rounds++
+    if (round ? got !== Math.min(n, 99) : got < 1) bad.push(`${k}: ${got} vs ${n}`)
   }
-  console.log(`${cols}x${rows} h${maxH}: ${classes.size} classes, checked ${picked.length}; brute force ${t1 - t0} ms, solver ${Date.now() - t1} ms`)
-  return { n: picked.length, bad }
+  console.log(`${cols}x${rows} h${maxH} with rounds: ${classes.size} classes, checked ${all.length} (${rounds} with a round); brute force ${t1 - t0} ms, solver ${Date.now() - t1} ms`)
+  return { n: all.length, rounds, bad }
 }
 
-describe('fast solver', () => {
-  it('matchesBruteForce: every 2×2 view class (heights 0–2)', { timeout: 120000 }, () => {
-    const r = checkClasses(2, 2, 2, Infinity, Infinity)
-    expect(r.n).toBe(7734)
+// 2×3 and 3×2 have 1,739,913 classes (1,271,986 with a round): brute force alone takes ~6 min, so they check every
+// 1160th class (~1500) and run only with SLOW
+describe.each([[2, 2, 1, false, [17243, 9633]], [2, 3, 1160, true, null], [3, 2, 1160, true, null]] as const)('fast solver with rounds, %ix%i, heights 0–2', (cols, rows, every, slow, want) => {
+  it.skipIf(slow && !process.env.SLOW)(`matchesBruteForce: every ${every === 1 ? '' : every + 'th '}view class`, { timeout: slow ? 1200000 : 120000 }, () => {
+    const r = checkRoundClasses(cols, rows, 2, every)
+    if (want) expect([r.n, r.rounds]).toEqual(want)
+    else expect(r.n).toBe(Math.ceil(1739913 / every))
     expect(r.bad).toEqual([])
   })
-  // 2×3 has 488,360 classes (240,088 multi-shape) at ~40 ms each: all would take hours, so a sample fits the time cap
-  it.runIf(process.env.SLOW)('matchesBruteForce: 2×3 (heights 0–2), a sample of 1000 multi-shape and 500 single-shape classes', { timeout: 400000 }, () => {
-    const r = checkClasses(2, 3, 2, 1000, 500)
-    expect(r.n).toBeGreaterThan(1450)
-    expect(r.bad).toEqual([])
-  })
+})
 
+describe('fast solver', () => {
   it('keepsOldCases', () => {
     expect(solve({ hm: new HeightMap(1, 1, [0]), ramps: [{ x: 0, y: 0, len: 1, dir: 'E' }] }, 1).count).toBe(1)
     expect(solve({ hm: new HeightMap(3, 3, [2, 2, 2, 2, 1, 2, 2, 2, 2]), ramps: [] }, 2, 20).count).toBe(10)

@@ -12,6 +12,18 @@ describe('brute force', () => {
     expect(all.filter(s => s.ramps.length === 0).map(s => s.hm.h[0]).sort()).toEqual([0, 1])
     expect(all.filter(s => s.ramps.length === 1 && s.hm.h[0] === 0).map(s => s.ramps[0].dir).sort()).toEqual(['E', 'N', 'S', 'W'])
   })
+  it('allShapesRounds: 1x1 adds a 1-wide cylinder; 2x2 at height 1 lists each bigger round piece alone once', () => {
+    expect(allShapes(1, 1, 1, { rounds: true }).filter(s => s.curves!.length).map(s => s.curves)).toEqual([[{ kind: 'cyl', x: 0, y: 0, d: 1 }]])
+    const alone = allShapes(2, 2, 1, { rounds: true }).filter(s => {
+      const c = s.curves!
+      return s.hm.h.every(h => h === 0) && !s.ramps.length && c.length === 1 && (c[0].kind === 'roof' || c[0].d === 2)
+    })
+    expect(alone.map(s => JSON.stringify(s.curves![0])).sort()).toEqual([
+      { kind: 'cyl', x: 0, y: 0, d: 2 },
+      { kind: 'roof', x: 0, y: 0, len: 1, axis: 'x' }, { kind: 'roof', x: 1, y: 0, len: 1, axis: 'x' }, { kind: 'roof', x: 0, y: 0, len: 2, axis: 'x' },
+      { kind: 'roof', x: 0, y: 0, len: 1, axis: 'y' }, { kind: 'roof', x: 0, y: 1, len: 1, axis: 'y' }, { kind: 'roof', x: 0, y: 0, len: 2, axis: 'y' },
+    ].map(c => JSON.stringify(c)).sort())
+  })
 })
 
 // The old solver is slow (~30 ms a class on 2x2, ~400 ms on 2x3), so big sizes compare a deterministic sample: every k-th class among the

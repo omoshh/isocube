@@ -2,16 +2,27 @@
 // checks per cell that leave border pieces alone, the front view per column, all 3 views at a leaf) with every view
 // worked out exactly by `exactView`, the pieces on a cell taken from PIECES, and a step budget.
 import { exactView, exactViews } from './exactViews'
-import { PIECES, type PieceType, type Placed } from './pieces'
+import { CYL1, CYL2, PIECES, RAMP, ROOF, type PieceType, type Placed } from './pieces'
 import { HeightMap } from './shape'
-import type { Shape } from './solid'
+import type { Ramp, Round, Shape } from './solid'
 import type { ViewSet } from './views'
 
-// the x (front) or y (side) screen coordinates of a piece key's 2 ends, parsed once per key
-const ENDS = new Map<string, [number, number]>()
-const ends = (k: string) => {
-  let e = ENDS.get(k)
-  if (!e) ENDS.set(k, (e = k.replace('#p', '').split('|').map(p => +p.split(':')[0]) as [number, number]))
+/** A key's screen x span (front: x, side: rows − y) and its top screen y: a line `x:y|x:y`, or an arc `C<cx>:<cy>|<r>|<k>`
+ *  taken as its whole circle (an upper half circle has the same span and top). */
+const SPAN = new Map<string, [number, number, number]>()
+const span = (k: string) => {
+  let e = SPAN.get(k)
+  if (!e) {
+    const q = k.replace('#p', '')
+    if (q[0] === 'C') {
+      const [c, r] = q.slice(1).split('|'), [cx, cy] = c.split(':').map(Number)
+      e = [cx - +r, cx + +r, cy - +r]
+    } else {
+      const [[ax, ay], [bx, by]] = q.split('|').map(p => p.split(':').map(Number))
+      e = [Math.min(ax, bx), Math.max(ax, bx), Math.min(ay, by)]
+    }
+    SPAN.set(k, e)
+  }
   return e
 }
 
@@ -28,18 +39,35 @@ export function solveShapes(v: ViewSet, cols: number, rows: number, maxH: number
   const cap = (keys: Set<string>, lo: number) => {
     let top = 0
     for (const k of keys) {
-      const ps = k.split('|').map(p => p.split(':').map(Number))
-      if (Math.min(ps[0][0], ps[1][0]) <= lo + 1 && Math.max(ps[0][0], ps[1][0]) >= lo) top = Math.max(top, maxH - ps[0][1], maxH - ps[1][1])
+      const [a, b, y] = span(k)
+      if (a <= lo + 1 && b >= lo) top = Math.max(top, maxH - y)
     }
     return top
   }
   const colTop = Array.from({ length: cols }, (_, x) => cap(v.front, x)), rowTop = Array.from({ length: rows }, (_, y) => cap(v.side, rows - y - 1))
   const capAt = (x: number, y: number) => Math.min(colTop[x], rowTop[y])
+  // a cylinder's circle always shows whole from above (nothing sits on it, its corners show a lower top or the floor)
+  const circleSeen = (t: PieceType, x: number, y: number) => {
+    const r = t === CYL1 ? 0.5 : t === CYL2 ? 1 : 0
+    return !r || v.top.has(`C${x + r}:${rows - y - r}|${r}|0`)
+  }
+  // a roof's end (half circle) seen along its axis shows unless something in front rises above its base; the cells in
+  // front of the first row (axis x) or the first column (axis y) are all placed by now
+  const rises = (cx: number, cy: number, h: number) => hv[cx][cy] + capped[cx][cy] > h
+  const roofEndOk = (dir: string, x: number, y: number, h: number) => {
+    const view = dir === 'E' ? v.side : v.front, cx = dir === 'E' ? rows - y - 1 : x + 1
+    for (let k = 0; k < 4; k++) if (view.has(`C${cx}:${maxH - h}|1|${k}`)) return true
+    const hidden = (row: number) => { for (let a = 0; a < x; a++) if (rises(a, row, h)) return true; return false }
+    if (dir === 'E') return hidden(y) && hidden(y + 1)
+    for (let b = 0; b < y; b++) if (rises(x, b, h)) return true
+    return false
+  }
   // per cell: the ways to start a piece there that fit the grid
   const choices = Array.from({ length: cols }, (_, x) => Array.from({ length: rows }, (_, y) =>
-    PIECES.flatMap(t => (t.starts?.(x, y) ?? []).map(p => ({ t, p }))).filter(({ t, p }) => t.cells(p).every(([cx, cy]) => cx >= 0 && cy >= 0 && cx < cols && cy < rows))))
+    PIECES.flatMap(t => (circleSeen(t, x, y) && t.starts?.(x, y) || []).map(p => ({ t, p }))).filter(({ t, p }) => t.cells(p).every(([cx, cy]) => cx >= 0 && cy >= 0 && cx < cols && cy < rows))))
   const hv = Array.from({ length: cols }, () => new Array<number>(rows).fill(0))
   const forced = Array.from({ length: cols }, () => new Array<number>(rows).fill(-1)) // piece that already covers the cell
+  const capped = Array.from({ length: cols }, () => new Array<number>(rows).fill(0)) // 1: a piece sits on the stack
   const topPlane = Array.from({ length: cols }, () => new Array<string | null>(rows).fill(null)) // a piece's top plane on the cell
   const placed: { t: PieceType; p: Placed }[] = []
   const plane = (x: number, y: number) => (x < 0 || y < 0 || x >= cols || y >= rows ? 'none' : topPlane[x][y] ?? (hv[x][y] ? 'top' + hv[x][y] : 'none'))
@@ -54,12 +82,19 @@ export function solveShapes(v: ViewSet, cols: number, rows: number, maxH: number
     return true
   }
 
-  // shortcut: Shape holds only ramps, so every piece but the cube is stored as one; a phase 3 piece needs Shape to grow
-  const ramp = ({ p }: { p: Placed }) => ({ x: p.x, y: p.y, len: p.len, dir: p.dir })
+  /** The placed pieces as a Shape's ramps and rounds. */
+  const pieces = (ps: typeof placed): Pick<Shape, 'ramps' | 'curves'> => {
+    const ramps: Ramp[] = [], curves: Round[] = []
+    for (const { t, p: { x, y, len, dir } } of ps) {
+      if (t === RAMP) ramps.push({ x, y, len, dir })
+      else curves.push(t === ROOF ? { kind: 'roof', x, y, len: len as 1 | 2, axis: dir === 'E' ? 'x' : 'y' } : { kind: 'cyl', x, y, d: t === CYL1 ? 1 : 2 })
+    }
+    return { ramps, curves }
+  }
   const shapeNow = (): Shape => {
     const h = new Array<number>(cols * rows).fill(0)
     for (let x = 0; x < cols; x++) for (let y = 0; y < rows; y++) h[(rows - 1 - y) * cols + x] = hv[x][y]
-    return { hm: new HeightMap(cols, rows, h), ramps: placed.map(ramp) }
+    return { hm: new HeightMap(cols, rows, h), ...pieces(placed) }
   }
   /** The shape of only some cells (plus the pieces on them, with all their cells). */
   const partOf = (keep: (x: number, y: number) => boolean): Shape => {
@@ -67,7 +102,7 @@ export function solveShapes(v: ViewSet, cols: number, rows: number, maxH: number
     const on = new Set(ps.flatMap(({ t, p }) => t.cells(p).map(([cx, cy]) => cx + ',' + cy)))
     const h = new Array<number>(cols * rows).fill(0)
     for (let x = 0; x < cols; x++) for (let y = 0; y < rows; y++) if (keep(x, y) || on.has(x + ',' + y)) h[(rows - 1 - y) * cols + x] = hv[x][y]
-    return { hm: new HeightMap(cols, rows, h), ramps: ps.map(ramp) }
+    return { hm: new HeightMap(cols, rows, h), ...pieces(ps) }
   }
   /** Pieces strictly inside a strip (not on its 2 border lines, which cells not yet placed can still change) and
    *  covered on both sides are final: lines exactly where the target has lines. */
@@ -75,7 +110,7 @@ export function solveShapes(v: ViewSet, cols: number, rows: number, maxH: number
     const k = exactView(s, maxH, view), target = v[view]
     for (const [piece, both] of k.covered) {
       if (!both) continue
-      const [a, b] = ends(piece)
+      const [a, b] = span(piece)
       if (a < lo || a > lo + 1 || b < lo || b > lo + 1 || (a === b && (a === lo || a === lo + 1))) continue
       const mine = k.keys.has(piece) ? piece : k.keys.has(piece + '#p') ? piece + '#p' : null
       if (mine ? !target.has(mine) : target.has(piece) || target.has(piece + '#p')) return false
@@ -87,7 +122,7 @@ export function solveShapes(v: ViewSet, cols: number, rows: number, maxH: number
     stripOk('front', partOf((cx, cy) => cx === x && cy <= y), x) &&
     stripOk('side', partOf((cx, cy) => cx < x || (cx === x && cy <= y)), rows - y - 1)
 
-  const frontDecided = (k: string, x: number) => { const [a, b] = ends(k); return Math.max(a, b) <= x + 1 && !(a === x + 1 && b === x + 1) }
+  const frontDecided = (k: string, x: number) => { const [a, b] = span(k); return b <= x + 1 && !(a === x + 1 && b === x + 1) }
   const columnOk = (x: number) => {
     const front = exactView(shapeNow(), maxH, 'front').keys
     for (const k of front) if (frontDecided(k, x) && !v.front.has(k)) return false
@@ -120,13 +155,16 @@ export function solveShapes(v: ViewSet, cols: number, rows: number, maxH: number
         if (done()) break
         const cells = t.cells(p)
         if (cells.some(([cx, cy]) => (cx !== x || cy !== y) && forced[cx][cy] >= 0 || h + 1 > capAt(cx, cy))) continue
+        if (t === ROOF && !roofEndOk(p.dir, x, y, h)) continue
         const q = { ...p, z: h }
         placed.push({ t, p: q })
         // every cell gets the base height now: the low end (which carries it) may come later in search order
-        cells.forEach(([cx, cy], i) => { forced[cx][cy] = placed.length - 1; hv[cx][cy] = h; topPlane[cx][cy] = t.section(q, i, 'top', 1, 1, 2) })
+        // a cylinder's cell edges show the stack top under its corners (its circle only touches them)
+        const round = t === CYL1 || t === CYL2
+        cells.forEach(([cx, cy], i) => { forced[cx][cy] = placed.length - 1; capped[cx][cy] = 1; hv[cx][cy] = h; topPlane[cx][cy] = round ? null : t.section(q, i, 'top', 1, 1, 2) })
         forced[x][y] = -1
         next()
-        for (const [cx, cy] of cells) { forced[cx][cy] = -1; topPlane[cx][cy] = null; if (cx !== x || cy !== y) hv[cx][cy] = 0 }
+        for (const [cx, cy] of cells) { forced[cx][cy] = -1; capped[cx][cy] = 0; topPlane[cx][cy] = null; if (cx !== x || cy !== y) hv[cx][cy] = 0 }
         placed.pop()
       }
     }
