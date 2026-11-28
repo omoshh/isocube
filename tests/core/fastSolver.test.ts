@@ -32,7 +32,7 @@ function* fairCandidates(seed: number, size: () => [number, number]) {
   for (;;) { const [c, w] = size(), s = fairCandidate(c, w, 3, r); if (s) yield s }
 }
 
-/** With rounds: every `every`-th view class; a class with a round piece gives exactly its size (up to 99), any other at least 1.
+/** With rounds: every `every`-th view class gives exactly its size (up to 99).
  *  Classes keep one member, their size and whether one has a round (all shapes of 2×3 would not fit in memory). */
 function checkRoundClasses(cols: number, rows: number, maxH: number, every: number) {
   const t0 = Date.now(), classes = new Map<string, { s: Shape; n: number; round: boolean }>()
@@ -45,9 +45,9 @@ function checkRoundClasses(cols: number, rows: number, maxH: number, every: numb
   const all = [...classes].filter((_, i) => i % every === 0), t1 = Date.now(), bad: string[] = []
   let rounds = 0
   for (const [k, { s, n, round }] of all) {
-    const got = solveShapes(exactViews(s, maxH), cols, rows, maxH, { limit: round ? 99 : 1 }).count
+    const got = solveShapes(exactViews(s, maxH), cols, rows, maxH, { limit: 99 }).count
     if (round) rounds++
-    if (round ? got !== Math.min(n, 99) : got < 1) bad.push(`${k}: ${got} vs ${n}`)
+    if (got !== Math.min(n, 99)) bad.push(`${k}: ${got} vs ${n}`)
   }
   console.log(`${cols}x${rows} h${maxH} with rounds: ${classes.size} classes, checked ${all.length} (${rounds} with a round); brute force ${t1 - t0} ms, solver ${Date.now() - t1} ms`)
   return { n: all.length, rounds, bad }
@@ -59,7 +59,7 @@ describe.each([[2, 2, 1, false, [17243, 9633]], [2, 3, 1160, true, null], [3, 2,
   it.skipIf(slow && !process.env.SLOW)(`matchesBruteForce: every ${every === 1 ? '' : every + 'th '}view class`, { timeout: slow ? 1200000 : 120000 }, () => {
     const r = checkRoundClasses(cols, rows, 2, every)
     if (want) expect([r.n, r.rounds]).toEqual(want)
-    else expect(r.n).toBe(Math.ceil(1739913 / every))
+    else { expect(r.n).toBe(Math.ceil(1739913 / every)); expect(r.rounds).toBeGreaterThan(r.n / 2) }
     expect(r.bad).toEqual([])
   })
 })
@@ -99,8 +99,9 @@ describe('fast solver', () => {
   })
 
   // the old solver is the slow side (~1.4 s a 3×3, ~9 s a 3×4, up to ~60 s): a fixed 100 candidates, only every 8th
-  // try a 3×4, keep the SLOW run near 10 minutes
-  it.runIf(process.env.SLOW)('matchesOldSolver: the 25 Slopes puzzles and random fair 3×3/3×4 candidates', { timeout: 900000 }, () => {
+  // try a 3×4, keep the SLOW run near 10 minutes. The old solver knows only cubes and ramps: the new count may be higher
+  // only through a shape with a round piece. Slopes 2 and 3 (4×4, 4×5) would take the old solver far too long.
+  it.runIf(process.env.SLOW)('matchesOldSolver: the 25 Slopes 1 puzzles and random fair 3×3/3×4 candidates', { timeout: 900000 }, () => {
     const bad: string[] = []
     let tOld = 0, tNew = 0
     const cmp = (s: Shape, name: string) => {
@@ -108,11 +109,12 @@ describe('fast solver', () => {
       let t = performance.now()
       const want = countShapeSolutions(v, cols, rows, 3, 2)
       tOld += performance.now() - t; t = performance.now()
-      const got = solveShapes(v, cols, rows, 3, { limit: 2 })
+      let round = false
+      const got = solveShapes(v, cols, rows, 3, { limit: 2, onSolution: f => { round ||= f.curves!.length > 0 } })
       tNew += performance.now() - t
-      if (got.gaveUp || got.count !== want) bad.push(`${name}: new ${got.count}${got.gaveUp ? ' (gave up)' : ''}, old ${want}`)
+      if (got.gaveUp || got.count < want || (got.count > want && !round)) bad.push(`${name}: new ${got.count}${got.gaveUp ? ' (gave up)' : ''}, old ${want}`)
     }
-    const slopes = file.puzzles.filter(p => p.set === 'slopes')
+    const slopes = file.puzzles.filter(p => p.set === 'slopes' && p.level === 0)
     expect(slopes).toHaveLength(25)
     for (const p of slopes) cmp(entryShape(p), p.id)
     console.log(`Slopes puzzles: old ${(tOld / 1000).toFixed(1)} s, new ${(tNew / 1000).toFixed(2)} s`)
