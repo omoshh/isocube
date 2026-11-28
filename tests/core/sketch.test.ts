@@ -59,12 +59,13 @@ describe('round pieces', () => {
     segKey(P(ct, cm, 0.5, -0.25), P(ct, cm + 0.5, 0.5, -0.25)), segKey(P(ct, cm + 0.5, 0.5, -0.25), P(ct, cm + 1, 0.5, -0.25)),
   ]
   const stack: Shape = { hm: new HeightMap(1, 1, [1]), ramps: [], curves: [{ kind: 'cyl', x: 0, y: 0, d: 1 }] }
-  // the top's back edges -1:2–0:2 (m = 2) and 1:1–0:2 (t + m = 2) end where they meet silhouettes 3 and 7
-  const leftX = P(0, 2, -0.5, 0), rightX = P(0, 2, 0.5, -0.5)
-  const clipped = [segKey({ t: -1, m: 2 }, leftX), segKey({ t: 1, m: 1 }, rightX)]
-  const stackAnswer = [
-    ...cyl(0, 1.5), ...clipped,
-    ...[[0, 0, 1, 0], [0, 0, -1, 1], [0, 0, 0, 1], [1, 0, 1, 1], [-1, 1, -1, 2], [0, 1, 1, 1], [0, 1, -1, 2]].flatMap(([a, b, c, d]) => key(a, b, c, d)),
+  // the top's back edges -1:2–0:2 (m = 2) and 1:1–0:2 (t + m = 2) end where they meet silhouettes 3 and 7;
+  // dt: the stack moved dt cells along x
+  const leftX = (dt = 0) => P(dt, 2, -0.5, 0), rightX = (dt = 0) => P(dt, 2, 0.5, -0.5)
+  const clipped = (dt = 0) => [segKey({ t: dt - 1, m: 2 }, leftX(dt)), segKey({ t: dt + 1, m: 1 }, rightX(dt))]
+  const stackAnswer = (dt = 0) => [
+    ...cyl(dt, 1.5), ...clipped(dt),
+    ...[[0, 0, 1, 0], [0, 0, -1, 1], [0, 0, 0, 1], [1, 0, 1, 1], [-1, 1, -1, 2], [0, 1, 1, 1], [0, 1, -1, 2]].flatMap(([a, b, c, d]) => key(a + dt, b, c + dt, d)),
   ]
 
   it('a lone 1×1 cylinder on the floor: top ellipse, front half of the bottom, 2 silhouettes', () => {
@@ -76,12 +77,12 @@ describe('round pieces', () => {
   it('cylinder on a cube clips back edges at the silhouette', () => {
     const e = shapeEdges(stack)
     expect(e.partial).toBe(false)
-    expect([...e.shape].sort()).toEqual(stackAnswer.sort())
+    expect([...e.shape].sort()).toEqual(stackAnswer().sort())
     expect(e.shape).not.toContain('-1:2|0:2')
     expect(e.shape).not.toContain('0:2|1:1')
     const sil = (rt: number, rm: number) => silhouetteCrossings([segKey(P(0, 1.5, rt, rm), P(0, 2.5, rt, rm))]).map(ptKey)
-    expect(sil(-0.5, 0.25)).toContain(ptKey(leftX))
-    expect(sil(0.5, -0.25)).toContain(ptKey(rightX))
+    expect(sil(-0.5, 0.25)).toContain(ptKey(leftX()))
+    expect(sil(0.5, -0.25)).toContain(ptKey(rightX()))
   })
   it('a cube left-front of a floor cylinder: partial', () => {
     // a cube's vertical edge meets the lattice ellipse only at an eighth point (here eighth 5), but the cube's top
@@ -90,9 +91,13 @@ describe('round pieces', () => {
     expect(e.partial).toBe(true)
   })
   it('back picture clips exactly', () => {
-    const e = shapeEdges(rotateShape(stack), { clip: true })
-    for (const k of clipped) expect(e.shape).toContain(k)
-    expect([...e.shape].sort()).toEqual(stackAnswer.sort())
+    // the stack with an empty floor cell on its right: turned round, the stack and its cylinder move to x = 1
+    const s: Shape = { hm: new HeightMap(2, 1, [1, 0]), ramps: [], curves: [{ kind: 'cyl', x: 0, y: 0, d: 1 }] }
+    expect([...shapeEdges(s).shape].sort()).toEqual(stackAnswer().sort())
+    const e = shapeEdges(rotateShape(s), { clip: true })
+    expect(e.partial).toBe(false)
+    for (const k of clipped(1)) expect(e.shape).toContain(k)
+    expect([...e.shape].sort()).toEqual(stackAnswer(1).sort())
   })
   it('a lone floor roof: both end half ellipses (far end: the eighths facing the viewer), base edges, 1 silhouette', () => {
     // hand-worked: the near end (x = 0 or y = 0) shows all 4 eighths, the far end only 1–3 (eighth 0 faces away);
@@ -115,9 +120,9 @@ describe('round pieces', () => {
     }
   })
   it('partly hidden seams do not make the picture partial', () => {
-    // a 2×2 cylinder on 4 columns: the seams between the column tops run under it
-    const e = shapeEdges({ hm: new HeightMap(2, 2, [1, 1, 1, 1]), ramps: [], curves: [{ kind: 'cyl', x: 0, y: 0, d: 2 }] })
-    expect(e.seams.size).toBeGreaterThan(0)
+    // a 1×1 cylinder in the middle of a 3×3 slab: the seam -1:3|0:3 between two top squares runs in part behind it
+    const e = shapeEdges({ hm: new HeightMap(3, 3, Array(9).fill(1)), ramps: [], curves: [{ kind: 'cyl', x: 1, y: 1, d: 1 }] })
+    expect(e.seams).toContain('-1:3|0:3')
     expect(e.partial).toBe(false)
   })
 })
