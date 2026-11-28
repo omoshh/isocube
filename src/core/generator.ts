@@ -1,7 +1,7 @@
 import { HeightMap, visibleFaces } from './shape'
 import { exactViews } from './exactViews'
 import { solveShapes } from './fastSolver'
-import { fromEntryRamps, mirrorShape, rampCells, turnShape, validShape, type Dir, type EntryRamp, type Ramp, type Shape } from './solid'
+import { fromEntryRamps, fromEntryRounds, mirrorShape, rampCells, roundCells, type EntryRound, turnShape, validShape, type Dir, type EntryRamp, type Ramp, type Shape } from './solid'
 import { gridSegKey } from './geometry'
 import { sameViews, views, type ViewSet } from './views'
 import { fairPicture, fairShape } from './visibility'
@@ -23,9 +23,9 @@ export const LEVELS = [
   { level: 4, a: 4, b: 5, maxH: 4 }, { level: 5, a: 5, b: 5, maxH: 4 }, { level: 6, a: 5, b: 6, maxH: 5 },
 ] as const
 
-export type PuzzleEntry = { id: string; set: 'level' | 'reverse' | 'slopes'; level: number; cols: number; rows: number; maxH: number; h: number[]; ramps?: EntryRamp[] }
+export type PuzzleEntry = { id: string; set: 'level' | 'reverse' | 'slopes' | 'curves'; level: number; cols: number; rows: number; maxH: number; h: number[]; ramps?: EntryRamp[]; curves?: EntryRound[] }
 
-export const entryShape = (e: PuzzleEntry): Shape => ({ hm: new HeightMap(e.cols, e.rows, e.h), ramps: fromEntryRamps(e.ramps ?? []) })
+export const entryShape = (e: PuzzleEntry): Shape => ({ hm: new HeightMap(e.cols, e.rows, e.h), ramps: fromEntryRamps(e.ramps ?? []), ...(e.curves ? { curves: fromEntryRounds(e.curves) } : {}) })
 export type PuzzleFile = { version: 1; puzzles: PuzzleEntry[] }
 
 const pick = (r: Rng, n: number) => Math.floor(r() * n)
@@ -244,6 +244,7 @@ export function shapeDistance(a: Shape, b: Shape): number {
   const sig = (s: Shape) => {
     const m = new Map<string, string>()
     s.ramps.forEach(r => rampCells(r).forEach(([x, y], i) => m.set(x + ',' + y, `${r.dir}${r.len}.${i}`)))
+    s.curves?.forEach(c => roundCells(c).forEach(([x, y], i) => m.set(x + ',' + y, c.kind === 'cyl' ? `c${c.d}.${i}` : `r${c.axis}${c.len}.${i}`)))
     return (x: number, y: number) => s.hm.at(x, s.hm.rows - 1 - y) + (m.get(x + ',' + y) ?? '')
   }
   const A = sig(a), B = sig(b)

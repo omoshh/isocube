@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { HeightMap } from '../../src/core/shape'
 import { views } from '../../src/core/views'
-import { LEVELS, clampSpec, countSolutions, makeEndless, makePuzzle, makeSlopeCandidate, parseSpec, pickVaried, rng, sampleShape, specKey } from '../../src/core/generator'
+import { entryShape, shapeDistance, LEVELS, clampSpec, countSolutions, makeEndless, makePuzzle, makeSlopeCandidate, parseSpec, pickVaried, rng, sampleShape, specKey } from '../../src/core/generator'
 import { mirrorShape, toEntryRamps, turnShape, type Shape } from '../../src/core/solid'
 import { fairPicture } from '../../src/core/visibility'
 import oldCandidates from '../fixtures/slope-candidates.json'
@@ -99,5 +99,16 @@ describe('endless spec', () => {
     expect(fairPicture(s.hm)).toBe(true)
     expect(countSolutions(views(s.hm), 4, 3, 3)).toBe(1)
     expect(makeEndless({ cols: 4, rows: 3, maxH: 3 }, 7).hm.h).toEqual(s.hm.h)
+  })
+})
+
+describe('round pieces in entries', () => {
+  const base = { id: 'x', set: 'curves' as const, level: 1, cols: 3, rows: 1, maxH: 2, h: [1, 1, 1] }
+  it('entryShape reads curves', () => {
+    expect(entryShape({ ...base, curves: [['c', 0, 0, 1], ['r', 1, 0, 1, 'y']] }).curves).toEqual([{ kind: 'cyl', x: 0, y: 0, d: 1 }, { kind: 'roof', x: 1, y: 0, len: 1, axis: 'y' }])
+  })
+  it('shapeDistance counts cube to cylinder', () => {
+    const a = entryShape(base), b = entryShape({ ...base, curves: [['c', 0, 0, 1]] })
+    expect(shapeDistance(a, b)).toBe(1)
   })
 })

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { HeightMap } from '../../src/core/shape'
-import { ISO, fromEntryRamps, mirrorShape, rampCells, rotateShape, shapeFaces, toEntryRamps, turnShape, validShape, type Shape } from '../../src/core/solid'
+import { ISO, roundCells, fromEntryRounds, toEntryRounds, fromEntryRamps, mirrorShape, rampCells, rotateShape, shapeFaces, toEntryRamps, turnShape, validShape, type EntryRound, type Round, type Shape } from '../../src/core/solid'
 
 // rows run back to front: r = 0 is the back row; cube y = rows - 1 - r
 const row = (h: number[]) => new HeightMap(h.length, 1, h)
@@ -59,5 +59,49 @@ describe('shapes with ramps', () => {
   it('entry ramps round-trip', () => {
     const rs: Shape['ramps'] = [{ x: 1, y: 2, len: 3, dir: 'S' }]
     expect(fromEntryRamps(toEntryRamps(rs))).toEqual(rs)
+  })
+})
+
+describe('round pieces', () => {
+  const sorted = (c: [number, number][]) => c.map(p => p.join(',')).sort()
+  it('roundCells', () => {
+    expect(sorted(roundCells({ kind: 'roof', x: 1, y: 0, len: 2, axis: 'x' }))).toEqual(sorted([[1, 0], [2, 0], [1, 1], [2, 1]]))
+    expect(roundCells({ kind: 'cyl', x: 0, y: 0, d: 2 })).toHaveLength(4)
+  })
+  it('validShape for rounds', () => {
+    const flat = (n: number, h: number[], curves: Round[], maxH = 2, ramps: Shape['ramps'] = []) => validShape({ hm: new HeightMap(n, n, h), ramps, curves }, maxH)
+    const cyl: Round = { kind: 'cyl', x: 0, y: 0, d: 2 }
+    expect(flat(2, [1, 1, 1, 1], [cyl])).toBe(true)
+    expect(flat(2, [1, 1, 1, 1], [cyl], 1)).toBe(false)
+    expect(flat(2, [1, 1, 1, 2], [cyl])).toBe(false)
+    expect(flat(2, [1, 1, 1, 1], [{ ...cyl, x: 1 }])).toBe(false) // past the edge
+    expect(flat(3, [1, 1, 1, 1, 1, 1, 1, 1, 1], [cyl], 2, [{ x: 1, y: 0, len: 1, dir: 'E' }])).toBe(false) // over a ramp
+    expect(flat(3, [1, 1, 1, 1, 1, 1, 1, 1, 1], [cyl, { kind: 'cyl', x: 1, y: 1, d: 1 }])).toBe(false) // overlap
+  })
+  it('transforms move round cells and keep order', () => {
+    let seed = 7
+    const rnd = (n: number) => (seed = (seed * 1103515245 + 12345) % 2147483648) % n
+    for (let t = 0; t < 20; t++) {
+      const cols = 3 + rnd(2), rows = 3 + rnd(2), hm = new HeightMap(cols, rows, new Array(cols * rows).fill(1))
+      const curves: Round[] = []
+      for (let k = 0; k < 6; k++) {
+        const c: Round = rnd(2) ? { kind: 'cyl', x: rnd(cols), y: rnd(rows), d: (1 + rnd(2)) as 1 | 2 } : { kind: 'roof', x: rnd(cols), y: rnd(rows), len: (1 + rnd(2)) as 1 | 2, axis: rnd(2) ? 'x' : 'y' }
+        if (validShape({ hm, ramps: [], curves: [...curves, c] }, 2)) curves.push(c)
+      }
+      const s: Shape = { hm, ramps: [], curves }
+      const cells = (x: Shape) => x.curves!.map(c => sorted(roundCells(c)))
+      const map = (f: (x: number, y: number) => [number, number]) => curves.map(c => sorted(roundCells(c).map(([x, y]) => f(x, y))))
+      expect(cells(rotateShape(s))).toEqual(map((x, y) => [cols - 1 - x, rows - 1 - y]))
+      expect(cells(turnShape(s))).toEqual(map((x, y) => [y, cols - 1 - x]))
+      expect(cells(mirrorShape(s))).toEqual(map((x, y) => [cols - 1 - x, y]))
+      let q = s; for (let i = 0; i < 4; i++) q = turnShape(q)
+      expect(q.curves).toEqual(curves)
+      expect(mirrorShape(mirrorShape(s)).curves).toEqual(curves)
+      expect(rotateShape(rotateShape(s)).curves).toEqual(curves)
+    }
+  })
+  it('entry round-trip', () => {
+    const e: EntryRound[] = [['c', 0, 0, 1], ['r', 1, 0, 2, 'y']]
+    expect(toEntryRounds(fromEntryRounds(e))).toEqual(e)
   })
 })

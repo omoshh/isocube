@@ -5,7 +5,9 @@ import { HeightMap } from './shape'
 export type Dir = 'N' | 'E' | 'S' | 'W'
 /** (x, y) is the low-end cell (cube coordinates: x = column, y = rows − 1 − row); the ramp covers `len` cells in `dir`. */
 export type Ramp = { x: number; y: number; len: 1 | 2 | 3; dir: Dir }
-export type Shape = { hm: HeightMap; ramps: Ramp[] }
+/** Round pieces (round 4, phase 3): (x, y) is the lowest-x, lowest-y cell. A cylinder covers d×d cells; a roof covers `len` cells along `axis` and 2 across. */
+export type Round = { kind: 'cyl'; x: number; y: number; d: 1 | 2 } | { kind: 'roof'; x: number; y: number; len: 1 | 2; axis: 'x' | 'y' }
+export type Shape = { hm: HeightMap; ramps: Ramp[]; curves?: Round[] }
 export type P3 = [number, number, number]
 /** A visible-side face: its corners, a plane key (faces with the same key lie in one plane), and who it belongs to. */
 export type Face3 = { pts: P3[]; plane: string; owner: string }
@@ -23,6 +25,14 @@ export const rampCells = (r: Ramp): [number, number][] => {
   return out
 }
 
+/** Footprint width (x) and height (y) of a round piece. */
+const span = (r: Round): [number, number] => r.kind === 'cyl' ? [r.d, r.d] : r.axis === 'x' ? [r.len, 2] : [2, r.len]
+export const roundCells = (r: Round): [number, number][] => {
+  const [w, h] = span(r), out: [number, number][] = []
+  for (let i = 0; i < w; i++) for (let j = 0; j < h; j++) out.push([r.x + i, r.y + j])
+  return out
+}
+
 const H = (hm: HeightMap, x: number, y: number) => hm.at(x, hm.rows - 1 - y)
 export const baseZ = (s: Shape, r: Ramp) => H(s.hm, r.x, r.y)
 
@@ -32,6 +42,14 @@ export function validShape(s: Shape, maxH: number): boolean {
     const b = baseZ(s, r)
     if (b + 1 > maxH) return false
     for (const [x, y] of rampCells(r)) {
+      if (x < 0 || y < 0 || x >= s.hm.cols || y >= s.hm.rows || H(s.hm, x, y) !== b || used.has(x + ',' + y)) return false
+      used.add(x + ',' + y)
+    }
+  }
+  for (const c of s.curves ?? []) {
+    const cells = roundCells(c), b = H(s.hm, c.x, c.y)
+    if (b + 1 > maxH) return false
+    for (const [x, y] of cells) {
       if (x < 0 || y < 0 || x >= s.hm.cols || y >= s.hm.rows || H(s.hm, x, y) !== b || used.has(x + ',' + y)) return false
       used.add(x + ',' + y)
     }
@@ -82,6 +100,7 @@ export function rotateShape(s: Shape): Shape {
   return {
     hm: new HeightMap(cols, rows, [...s.hm.h].reverse()), // as rotate180 (kept here: visibility imports this file)
     ramps: s.ramps.map(r => ({ x: cols - 1 - r.x, y: rows - 1 - r.y, len: r.len, dir: FLIP[r.dir] })),
+    curves: s.curves?.map(c => { const [w, h] = span(c); return { ...c, x: cols - w - c.x, y: rows - h - c.y } }),
   }
 }
 
@@ -90,7 +109,13 @@ const TURN: Record<Dir, Dir> = { E: 'S', S: 'W', W: 'N', N: 'E' }
 export function turnShape(s: Shape): Shape {
   const { cols, rows } = s.hm, h = new Array<number>(cols * rows)
   for (let x = 0; x < cols; x++) for (let y = 0; y < rows; y++) h[x * rows + y] = H(s.hm, x, y) // new row = rows' − 1 − y' = x
-  return { hm: new HeightMap(rows, cols, h), ramps: s.ramps.map(r => ({ x: r.y, y: cols - 1 - r.x, len: r.len, dir: TURN[r.dir] })) }
+  return {
+    hm: new HeightMap(rows, cols, h), ramps: s.ramps.map(r => ({ x: r.y, y: cols - 1 - r.x, len: r.len, dir: TURN[r.dir] })),
+    curves: s.curves?.map((c): Round => {
+      const [w] = span(c), x = c.y, y = cols - w - c.x
+      return c.kind === 'cyl' ? { ...c, x, y } : { ...c, x, y, axis: c.axis === 'x' ? 'y' : 'x' }
+    }),
+  }
 }
 
 /** The shape mirrored left to right. */
@@ -99,9 +124,14 @@ export function mirrorShape(s: Shape): Shape {
   return {
     hm: new HeightMap(cols, rows, s.hm.h.map((_, i) => s.hm.h[i - (i % cols) + cols - 1 - (i % cols)])),
     ramps: s.ramps.map(r => ({ x: cols - 1 - r.x, y: r.y, len: r.len, dir: r.dir === 'E' ? 'W' : r.dir === 'W' ? 'E' : r.dir })),
+    curves: s.curves?.map(c => ({ ...c, x: cols - span(c)[0] - c.x })),
   }
 }
 
 export type EntryRamp = [number, number, 1 | 2 | 3, Dir]
 export const toEntryRamps = (rs: Ramp[]): EntryRamp[] => rs.map(r => [r.x, r.y, r.len, r.dir])
 export const fromEntryRamps = (es: EntryRamp[]): Ramp[] => es.map(([x, y, len, dir]) => ({ x, y, len, dir }))
+
+export type EntryRound = ['c', number, number, 1 | 2] | ['r', number, number, 1 | 2, 'x' | 'y']
+export const toEntryRounds = (rs: Round[]): EntryRound[] => rs.map((c): EntryRound => c.kind === 'cyl' ? ['c', c.x, c.y, c.d] : ['r', c.x, c.y, c.len, c.axis])
+export const fromEntryRounds = (es: EntryRound[]): Round[] => es.map((e): Round => e[0] === 'c' ? { kind: 'cyl', x: e[1], y: e[2], d: e[3] } : { kind: 'roof', x: e[1], y: e[2], len: e[3], axis: e[4] })
