@@ -340,7 +340,7 @@ describe('iso grid', () => {
       expect(el.querySelectorAll('.g-handle circle.centre')).toHaveLength(1)
       drag(el, [uvPx(v, [0, 0]), uvPx(v, [0.1, 1]), uvPx(v, [0.1, 2.1])])
       expect(m.editor.drawing.arcs).toHaveLength(16)
-      expect(m.editor.drawing.lines).toEqual(['0~-1:0~0.5|0~-1:2~0.5', '0~1:0~-0.5|0~1:2~-0.5'])
+      expect(m.editor.drawing.lines).toEqual(['0~-1:0~0.5|0~-1:1~0.5', '0~-1:1~0.5|0~-1:2~0.5', '0~1:0~-0.5|0~1:1~-0.5', '0~1:1~-0.5|0~1:2~-0.5'])
       m.editor.undo(); m.grid.render()
       expect(m.editor.drawing.arcs).toHaveLength(8); expect(m.editor.drawing.lines).toEqual([])
     })
