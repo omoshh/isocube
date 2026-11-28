@@ -48,12 +48,40 @@ export function linePieces({ a, b }: Line): SegKey[] {
   if (samePt(a, b)) return []
   const half = (p: Pt) => Number.isInteger(2 * p.t) && Number.isInteger(2 * p.m)
   const sq = !rational(a) || !rational(b)
-  if (!half(a) || !half(b) || (sq && !latticeDir(a, b))) return [segKey(a, b)]
+  if (sq && !latticeDir(a, b)) return crossingPieces(a, b) ?? [segKey(a, b)]
+  if (!half(a) || !half(b)) return [segKey(a, b)]
   const A = [2 * a.t, 2 * a.m], D = [2 * (b.t - a.t), 2 * (b.m - a.m)], g = gcd(D[0], D[1])
   const cuts: Pt[] = [a]
   for (let i = 1; i < g; i++) {
     const T = A[0] + D[0] / g * i, M = A[1] + D[1] / g * i
     if (T % 2 === 0 && M % 2 === 0) cuts.push({ ...(sq ? { rt: a.rt, rm: a.rm } : {}), t: T / 2 + 0, m: M / 2 + 0 })
+  }
+  cuts.push(b)
+  return cuts.slice(1).map((q, i) => segKey(cuts[i], q))
+}
+
+/** Sign of x + y·√2, exact for the dyadic numbers of keys. */
+function sign2(x: number, y: number): number {
+  const sx = Math.sign(x), sy = Math.sign(y)
+  return !sy || sx === sy ? sx : !sx ? sy : sx * Math.sign(x * x - 2 * y * y)
+}
+
+/** A line whose ends differ in their √2 parts (a cube edge ending on a silhouette crossing) and that lies on a
+ *  rational lattice line: its pieces between the whole lattice points strictly inside. Else null. */
+function crossingPieces(a: Pt, b: Pt): SegKey[] | null {
+  const ar = a.rt ?? 0, am = a.rm ?? 0, dr = (b.rt ?? 0) - ar, dq = (b.rm ?? 0) - am
+  const d = ISO_DIRS.find(d => (b.t - a.t) * d.m - (b.m - a.m) * d.t === 0 && dr * d.m - dq * d.t === 0)
+  if (!d || d.m * ar - d.t * am !== 0) return null // not a lattice direction, or a √2 offset: no lattice points on it
+  // position along the line: the t coordinate (m for the vertical direction), as rational + √2 parts
+  const at = (p: Pt) => (d.t ? [p.t, p.rt ?? 0] : [p.m, p.rm ?? 0])
+  const [pa, sa] = at(a), [pb, sb] = at(b), up = sign2(pb - pa, sb - sa) > 0
+  const lo = Math.floor(Math.min(pa + sa * Math.SQRT2, pb + sb * Math.SQRT2)), hi = Math.ceil(Math.max(pa + sa * Math.SQRT2, pb + sb * Math.SQRT2))
+  const cuts: Pt[] = [a]
+  for (let i = 0; i <= hi - lo; i++) {
+    const n = up ? lo + i : hi - i, k = n - pa // floats only bound the loop; exact signs decide
+    if (sign2(n - pa, -sa) * sign2(n - pb, -sb) >= 0) continue
+    const p = { t: a.t + k * d.t + 0, m: a.m + k * d.m + 0 }
+    if (Number.isInteger(p.t) && Number.isInteger(p.m)) cuts.push(p)
   }
   cuts.push(b)
   return cuts.slice(1).map((q, i) => segKey(cuts[i], q))

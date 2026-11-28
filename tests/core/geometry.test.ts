@@ -47,3 +47,15 @@ test('linePieces splits a √2 lattice line at whole steps', () => {
   expect(linePieces({ a: p, b: { ...p, m: p.m + 2 } })).toEqual([segKey(p, { ...p, m: p.m + 1 }), segKey({ ...p, m: p.m + 1 }, { ...p, m: p.m + 2 })])
   expect(linePieces({ a: p, b: { ...p, t: p.t + 1, m: p.m + 2 } })).toHaveLength(1) // not a lattice direction
 })
+
+test('linePieces cuts a line ending on a silhouette crossing at the lattice points of its rational line', () => {
+  const Q = { t: 0, m: 3 }, X = { t: -2, m: 5, rt: 0.5, rm: -0.5 }, X2 = { t: 1, m: 2, rt: -0.5, rm: 0.5 } // X ≈ (-1.29, 4.29)
+  expect(linePieces({ a: Q, b: X })).toEqual(['-1:4|0:3', '-1:4|-2~0.5:5~-0.5']) // CV-016
+  expect(linePieces({ a: X, b: Q })).toEqual(['-1:4|-2~0.5:5~-0.5', '-1:4|0:3'])
+  // hidden at both ends: X2 ≈ (0.29, 2.71)
+  expect(linePieces({ a: X2, b: X })).toEqual(['0:3|1~-0.5:2~0.5', '-1:4|0:3', '-1:4|-2~0.5:5~-0.5'])
+  // no lattice point strictly inside: one piece
+  expect(linePieces({ a: { t: -1, m: 4 }, b: X })).toEqual(['-1:4|-2~0.5:5~-0.5'])
+  // a √2 line cut at a crossing (its √2 offset is not whole): stays one piece, as before
+  expect(linePieces({ a: { t: 0, m: 0, rt: 1, rm: 0 }, b: { t: 0, m: 3, rt: 1, rm: 0.5 } })).toHaveLength(1)
+})
