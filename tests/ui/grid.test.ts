@@ -4,6 +4,7 @@ import { gridSegKey, segKey, toUV, type Pt } from '../../src/core/geometry'
 import { eighthPoint, type Radius } from '../../src/core/arcs'
 import { DrawingEditor } from '../../src/core/drawing'
 import { fitView, guideBounds, zoomAt, type View } from '../../src/ui/grid/transform'
+import { silhouetteCrossings } from '../../src/core/snap'
 import { createIsoGrid, type Tool } from '../../src/ui/grid/IsoGrid'
 import { createSquareGrid } from '../../src/ui/grid/SquareGrid'
 
@@ -291,16 +292,37 @@ describe('iso grid', () => {
       expect(m.editor.drawing.arcs).toEqual([]); expect(m.editor.drawing.lines).toEqual(['1:0|1:1'])
     })
     it('snap dots show only for line and arc tools', () => {
-      const m = mount({ free: { half: true } })
+      const m = mount({ free: { half: true, mids: true }, lines: ['0:0|0:1'] })
       expect(el.querySelectorAll('.g-snap circle').length).toBeGreaterThan(0)
       m.state.tool = 'fill'; m.grid.render()
       expect(el.querySelectorAll('.g-snap circle')).toHaveLength(0)
     })
-    it('half snap dots hide when zoomed out (no thousands of circles per frame)', () => {
-      const m = mount({ free: { half: true } })
-      expect(el.querySelectorAll('.g-snap circle').length).toBeGreaterThan(0)
-      m.grid.zoomBy(22 / m.grid.getView().scale)
+    it('midpoint dots show only near the finger while dragging', () => {
+      const m = mount({ free: { half: true } }), v = m.grid.getView()
       expect(el.querySelectorAll('.g-snap circle')).toHaveLength(0)
+      const a = toPx(v, { t: 0, m: 0 }), b = toPx(v, { t: 0.5, m: 0 })
+      fire(el, 'pointerdown', ...a); fire(el, 'pointermove', ...b)
+      const dots = [...el.querySelectorAll('.g-snap circle.near-dot')]
+      expect(dots.length).toBeGreaterThan(0)
+      for (const c of dots) { const q = gridAt(v, ...b); expect(Math.hypot(+c.getAttribute('cx')! - q.u, +c.getAttribute('cy')! - q.v)).toBeLessThanOrEqual(1 + 1e-9) }
+      fire(el, 'pointerup', ...b)
+      expect(el.querySelectorAll('.g-snap circle')).toHaveLength(0)
+    })
+    it('no hidden snap when zoomed out', () => {
+      const m = mount({ free: { half: true } })
+      m.grid.zoomBy(22 / m.grid.getView().scale)
+      const v = m.grid.getView()
+      drag(el, [toPx(v, { t: 0, m: 0 }), toPx(v, { t: 0.5, m: 0 })])
+      expect(el.querySelectorAll('.g-snap circle')).toHaveLength(0)
+      expect(m.editor.drawing.lines.every(k => !k.includes('0.5'))).toBe(true)
+    })
+    it('crossing snap point: a drag ends on the exact crossing of a silhouette line and a grid line', () => {
+      const q = { t: 0, m: 0, rt: 0.5, rm: 0 }, line = segKey(q, { ...q, m: 3 })
+      const m = mount({ free: { half: false }, lines: [line] })
+      const c = silhouetteCrossings([line])[0], v = m.grid.getView()
+      const [cu, cv] = toUV(c) // toPx ignores the round parts
+      drag(el, [toPx(v, { t: 0, m: 0 }), [(cu - v.panU) * v.scale, (v.panV - cv) * v.scale]])
+      expect(m.editor.drawing.lines).toContain(segKey({ t: 0, m: 0 }, c))
     })
     it('a tap on the arc dot is a tap: it starts the next arc there', () => {
       const m = mount({ free: { half: true }, tool: 'arc' }), v = m.grid.getView()

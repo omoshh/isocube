@@ -1,6 +1,6 @@
 import { proj, segEnds, toUV, triAt, triEdges, type Pt, type SegKey } from '../../core/geometry'
 import { arcMid, arcPieces, arcPolyline, arcSnapPoints, arcsThrough, circlesOf, extrude, isArcKey, NORMAL, type Arc, type ArcKey, type Circle, type Radius } from '../../core/arcs'
-import { lineMidpoints, snapDragIso, snapFree, snapFreehandIso, snapPoint, type SnapOpts } from '../../core/snap'
+import { NEAR_DIST, lineMidpoints, silhouetteCrossings, snapDragIso, snapFree, snapFreehandIso, snapPoint, type SnapOpts } from '../../core/snap'
 import type { Bounds, DrawingEditor } from '../../core/drawing'
 import type { CheckResult } from '../../core/checker'
 import { guideBounds, type View } from './transform'
@@ -52,11 +52,14 @@ export function createIsoGrid(el: HTMLElement, o: IsoGridOpts) {
   let stroke: { tool: Tool; start: UV; pts: UV[]; dot?: boolean; ext?: Circle } | null = null
   const hitAt = new Map<string, UV>() // where the eraser met each pending line (Draw cuts only that part)
   let pending = new Set<string>() // erased during the current stroke; committed on end so a pinch can cancel it
+  let nearAt: UV | null = null // the finger while a line or arc stroke drags: midpoint dots show around it
   let arcFirst: Pt | null = null // arc tool: the first tapped point
   let lastArc: { p: Pt; q: Pt; arc: Arc; added: ArcKey[] } | null = null // the arc whose dot shows
 
-  const extraPoints = () => { const d = editor.drawing; return [...arcSnapPoints(d.arcs!), ...(o.free?.mids ? lineMidpoints(d.lines) : [])] }
-  const snapOpts = (): SnapOpts => ({ half: !!o.free?.half, extra: extraPoints() })
+  const extraPoints = () => { const d = editor.drawing; return [...arcSnapPoints(d.arcs!), ...silhouetteCrossings(d.lines), ...(o.free?.mids ? lineMidpoints(d.lines) : [])] }
+  // half points snap only where their dots show (near the finger, not zoomed out)
+  const halfOn = () => !!o.free?.half && surf!.getView().scale >= MIN_DOT_SCALE
+  const snapOpts = (): SnapOpts => ({ half: halfOn(), extra: extraPoints() })
   const showSnap = () => !!o.free && (o.tool() === 'line' || o.tool() === 'arc')
 
   /** A line for a SegKey, a polyline for an ArcKey. */
@@ -71,12 +74,12 @@ export function createIsoGrid(el: HTMLElement, o: IsoGridOpts) {
   function drawSnap() {
     gSnap.replaceChildren()
     if (!showSnap()) return
-    if (o.free!.half && surf!.getView().scale >= MIN_DOT_SCALE) {
-      const [u0, u1, v0, v1] = surf!.visible()
-      for (let T = Math.floor(2 * u0 / S); T <= Math.ceil(2 * u1 / S); T++)
-        for (let M = Math.floor(2 * v0 - T / 2); M <= Math.ceil(2 * v1 - T / 2); M++)
-          if (T % 2 || M % 2) dot(uv({ t: T / 2, m: M / 2 }), 0.05, gSnap)
-    }
+    if (nearAt && halfOn())
+      for (let T = Math.floor(2 * (nearAt.u - NEAR_DIST) / S); T <= Math.ceil(2 * (nearAt.u + NEAR_DIST) / S); T++)
+        for (let M = Math.floor(2 * (nearAt.v - NEAR_DIST) - T / 2); M <= Math.ceil(2 * (nearAt.v + NEAR_DIST) - T / 2); M++) {
+          const [x, y] = uv({ t: T / 2, m: M / 2 })
+          if ((T % 2 || M % 2) && Math.hypot(x - nearAt.u, y - nearAt.v) <= NEAR_DIST) dot([x, y], 0.05, gSnap).setAttribute('class', 'near-dot')
+        }
     for (const p of extraPoints()) dot(uv(p), 0.05, gSnap)
   }
 
@@ -171,6 +174,7 @@ export function createIsoGrid(el: HTMLElement, o: IsoGridOpts) {
 
   const endStroke = () => {
     stroke = null; gPrev.replaceChildren()
+    if (nearAt) { nearAt = null; drawSnap() }
     if (pending.size) { pending = new Set(); render() }
   }
   const draw = {
@@ -184,12 +188,14 @@ export function createIsoGrid(el: HTMLElement, o: IsoGridOpts) {
       if (stroke.tool === 'arc' && !stroke.dot && o.free)
         stroke.ext = circlesOf(editor.drawing.arcs!).find(c => { const [u, v] = uv(c.c); return Math.hypot(u - p.u, v - p.v) <= HANDLE_DIST })
       if (stroke.tool === 'erase') eraseAt(p)
+      else if (showSnap() && (stroke.tool === 'line' || stroke.tool === 'arc')) { nearAt = p; drawSnap() }
     },
     move(p: UV) {
       if (!stroke) return
       if (stroke.tool === 'erase') return eraseAt(p)
       if (stroke.tool === 'fill') return
       stroke.pts.push(p)
+      if (showSnap() && (stroke.tool === 'line' || stroke.tool === 'arc')) { nearAt = p; drawSnap() }
       preview(stroke, p)
     },
     end(p: UV) {

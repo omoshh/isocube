@@ -41,6 +41,8 @@ describe('snap', () => {
     const q = { u: 0.5 * S - 0.02, v: 0.25 } // near the midpoint of 0:0–1:0 (t 0.5, m 0), a little nearer to 0:0 than to 1:0
     expect(snapPoint(q, { half: false, extra: [] })).toEqual({ t: 0, m: 0 })
     expect(snapPoint(q, { half: true, extra: [] })).toEqual({ t: 0.5, m: 0 })
+    expect(snapPoint(q, { half: true, near: { u: 5, v: 5 }, extra: [] })).toEqual({ t: 0, m: 0 })
+    expect(snapPoint(q, { half: true, near: q, extra: [] })).toEqual({ t: 0.5, m: 0 })
     const e = { t: 0, m: 0, rt: 0, rm: 0.5 }
     expect(snapPoint({ u: 0, v: 0.7 }, { half: false, extra: [e] })).toEqual(e)
   })

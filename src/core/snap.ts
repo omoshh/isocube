@@ -47,12 +47,16 @@ export function lineMidpoints(lines: SegKey[]): Pt[] {
   return [...out.values()]
 }
 
-export type SnapOpts = { half: boolean; extra: Pt[] }
+export const NEAR_DIST = 1 // grid steps: edge midpoints farther than this from the finger are not snap points
+export type SnapOpts = { half: boolean; near?: UV; extra: Pt[] }
 
 /** Nearest snap point: a grid dot, an edge midpoint (when `half`), or one of `extra` (eighth points of drawn arcs). */
 export function snapPoint(q: UV, o: SnapOpts): Pt {
   const cands = [nearestDot(q), ...o.extra]
-  if (o.half) { const h = nearestDot({ u: 2 * q.u, v: 2 * q.v }); cands.push({ t: h.t / 2 + 0, m: h.m / 2 + 0 }) }
+  if (o.half) {
+    const h = nearestDot({ u: 2 * q.u, v: 2 * q.v }), mid = { t: h.t / 2 + 0, m: h.m / 2 + 0 }, [mu, mv] = toUV(mid), n = o.near ?? q
+    if (Math.hypot(mu - n.u, mv - n.v) <= NEAR_DIST) cands.push(mid)
+  }
   let best = cands[0], bd = Infinity
   for (const p of cands) { const [u, v] = toUV(p), d = Math.hypot(u - q.u, v - q.v); if (d < bd) { bd = d; best = p } }
   return best
