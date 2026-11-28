@@ -1,7 +1,11 @@
-// Piece types: what a shape is built from (round 4: a cube and a ramp; curved pieces plug in here later).
-import { FRONT, SIDE, TOP, axisPlane, rampCells, slopePlane, type Dir, type P3 } from './solid'
+// Piece types: what a shape is built from (round 4: a cube, a ramp, cylinders and roofs).
+import { FRONT, SIDE, TOP, axisPlane, rampCells, slopePlane, type Dir, type P3, type Round } from './solid'
 
-/** A placed piece: (x, y) its first cell (a ramp's low-end cell), z its base; `len` and `dir` mean nothing for a cube. */
+/**
+ * A placed piece: (x, y) its first cell (a ramp's low-end cell, a round piece's lowest-x lowest-y cell), z its base;
+ * `len` and `dir` mean nothing for a cube. A cylinder: len = its width, dir 'E'. A roof: len along its axis, dir 'E'
+ * for axis x, 'N' for axis y.
+ */
 export type Placed = { x: number; y: number; z: number; len: 1 | 2 | 3; dir: Dir }
 /** A face of a piece with its outward normal. */
 export type PieceFace = { pts: P3[]; plane: string; n: P3 }
@@ -11,7 +15,7 @@ export type AxisView = 'top' | 'front' | 'side'
  * A segment runs between lattice points with slope 0, ∞, ±1, ±½ or ±⅓ (its crossings then stay on the 1/60 grid).
  */
 export type Curve = { kind: 'segment'; a: [number, number]; b: [number, number] }
-  // shortcut: arcs (cylinders, roofs, quarter-rounds) arrive in phase 3; the kind is reserved, exactView throws on it
+  /** Eighths `from` … `to` − 1 of a circle, counted counter-clockwise in view-plane coordinates from +u. */
   | { kind: 'arc'; centre: [number, number]; r: number; from: number; to: number }
 
 export type PieceType = {
@@ -139,6 +143,86 @@ export const RAMP: PieceType = {
     return dir === 'E' || dir === 'W' ? { x: x + k, y, z: 0, len, dir } : { x, y: y + k, z: 0, len, dir }
   })),
 }
+
+// --- round pieces: a cylinder standing up, a roof (half cylinder) lying along x or y ---
+const curvedKeys = new Map<number, string>()
+/** The curved face's plane key: one per piece. */
+const curvedKey = (p: Placed) => {
+  const code = (p.x * 64 + p.y) * 64 + p.z
+  let k = curvedKeys.get(code)
+  if (k === undefined) curvedKeys.set(code, (k = 'cv:' + p.x + ',' + p.y + ',' + p.z))
+  return k
+}
+const STRIPS = 96 // per full turn: a multiple of 8, so eighth points are strip corners
+/** A round piece's faces: the curved face around axis `A` (length `len` from `o`) in strips, and both flat ends. */
+function roundFaces(o: P3, A: P3, len: number, E1: P3, E2: P3, r: number, half: boolean, curved: string): PieceFace[] {
+  const n = half ? STRIPS / 2 : STRIPS, ang = (j: number) => (2 * Math.PI * j) / STRIPS
+  const at = (t: number, a: number): P3 => [0, 1, 2].map(k => o[k] + t * A[k] + r * (Math.cos(a) * E1[k] + Math.sin(a) * E2[k])) as P3
+  const out: PieceFace[] = []
+  for (let j = 0; j < n; j++) {
+    const m = ang(j + 0.5), nn = [0, 1, 2].map(k => Math.cos(m) * E1[k] + Math.sin(m) * E2[k]) as P3
+    out.push({ pts: [at(0, ang(j)), at(0, ang(j + 1)), at(len, ang(j + 1)), at(len, ang(j))], n: nn, plane: curved })
+  }
+  const ring = Array.from({ length: half ? n + 1 : n }, (_, j) => ang(j))
+  for (const [t, s] of [[0, -1], [len, 1]]) {
+    const pts = ring.map(a => at(t, a)), nn = A.map(c => s * c) as P3
+    out.push({ pts, n: nn, plane: axisPlane(nn, pts[0]) })
+  }
+  return out
+}
+const arc = (cx: number, cy: number, r: number, from: number, to: number): Curve => ({ kind: 'arc', centre: [cx, cy], r, from, to })
+const rect = (w: number, h: number): Curve[] => [seg([0, 0], [w, 0]), seg([w, 0], [w, h]), seg([w, h], [0, h]), seg([0, h], [0, 0])]
+const HALF = [arc(1, 0, 1, 0, 4), seg([0, 0], [2, 0])] // a roof's end: half circle on a 2-wide base
+
+function cylinder(d: 1 | 2): PieceType {
+  const outlines = { top: [arc(d / 2, d / 2, d / 2, 0, 8)], front: rect(d, 1), side: rect(d, 1) }
+  return {
+    name: 'cyl' + d,
+    cells: p => { const out: [number, number][] = []; for (let i = 0; i < d; i++) for (let j = 0; j < d; j++) out.push([p.x + i, p.y + j]); return out },
+    faces: p => roundFaces([p.x + d / 2, p.y + d / 2, p.z], [0, 0, 1], 1, [1, 0, 0], [0, 1, 0], d / 2, false, curvedKey(p)),
+    outline: (_p, v) => outlines[v],
+    // the flat top inside the circle from above; the curved face fills the rectangle from the front and the side
+    section(p, i, v, u, w, S) {
+      if (v !== 'top') return curvedKey(p)
+      const X = 2 * (Math.floor(i / d) * S + u) - d * S, Y = 2 * ((i % d) * S + w) - d * S
+      return X * X + Y * Y < d * d * S * S ? key('top', p.z + 1) : null
+    },
+    starts: (x, y) => [{ x, y, z: 0, len: d, dir: 'E' }],
+  }
+}
+export const CYL1 = cylinder(1), CYL2 = cylinder(2)
+
+const roofOutlines: Record<string, Record<AxisView, readonly Curve[]>> = {}
+for (const L of [1, 2]) {
+  roofOutlines['E' + L] = { top: rect(L, 2), front: rect(L, 1), side: HALF }
+  roofOutlines['N' + L] = { top: rect(2, L), front: HALF, side: rect(L, 1) }
+}
+export const ROOF: PieceType = {
+  name: 'roof',
+  // dir 'E': len cells along x, 2 along y; 'N': 2 along x, len along y (as roundCells: x outer, y inner)
+  cells(p) {
+    const [w, h] = p.dir === 'E' ? [p.len, 2] : [2, p.len], out: [number, number][] = []
+    for (let i = 0; i < w; i++) for (let j = 0; j < h; j++) out.push([p.x + i, p.y + j])
+    return out
+  },
+  faces: p => p.dir === 'E'
+    ? roundFaces([p.x, p.y + 1, p.z], [1, 0, 0], p.len, [0, 1, 0], [0, 0, 1], 1, true, curvedKey(p))
+    : roundFaces([p.x + 1, p.y, p.z], [0, 1, 0], p.len, [1, 0, 0], [0, 0, 1], 1, true, curvedKey(p)),
+  outline: (p, v) => roofOutlines[p.dir + p.len][v],
+  // seen along its axis: the flat end inside the half circle; from the other two views the curved face fills the rectangle
+  section(p, i, v, u, w, S) {
+    const alongX = p.dir === 'E'
+    if (v !== (alongX ? 'side' : 'front')) return curvedKey(p)
+    const a = (alongX ? i % 2 : Math.floor(i / p.len)) * S + u - S // across the axis, from the centre
+    return a * a + w * w < S * S ? (alongX ? key('side', p.x) : key('front', p.y)) : null
+  },
+  starts: (x, y) => (['E', 'N'] as const).flatMap(dir => ([1, 2] as const).map((len): Placed => ({ x, y, z: 0, len, dir }))),
+}
+
+/** The piece type and placement of a round piece (z left 0). */
+export const roundPiece = (r: Round): { t: PieceType; p: Omit<Placed, 'z'> } => r.kind === 'cyl'
+  ? { t: r.d === 1 ? CYL1 : CYL2, p: { x: r.x, y: r.y, len: r.d, dir: 'E' } }
+  : { t: ROOF, p: { x: r.x, y: r.y, len: r.len, dir: r.axis === 'x' ? 'E' : 'N' } }
 
 export const PIECES: PieceType[] = [CUBE, RAMP]
 

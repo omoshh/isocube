@@ -4,7 +4,7 @@ import { exactView, exactViews } from '../../src/core/exactViews'
 import { entryShape, rng, type PuzzleFile, type Rng } from '../../src/core/generator'
 import { HeightMap } from '../../src/core/shape'
 import { shapeViews, viewSketch } from '../../src/core/shapeViews'
-import { slopePlane, validShape, type Dir, type Ramp, type Shape } from '../../src/core/solid'
+import { slopePlane, validShape, type Dir, type Ramp, type Round, type Shape } from '../../src/core/solid'
 
 const sorted = (s: Set<string>) => [...s].sort()
 const VIEWS = ['top', 'front', 'side'] as const
@@ -116,5 +116,52 @@ describe('exact views', () => {
     const slow = time(shapeViews), fast = time(exactViews)
     console.log(`shapeViews ${slow.toFixed(1)} ms, exactViews ${fast.toFixed(1)} ms, ratio ${(slow / fast).toFixed(1)}`)
     expect(fast * 15).toBeLessThanOrEqual(slow)
+  })
+})
+
+describe('round pieces', () => {
+  const eighths = (c: string) => [0, 1, 2, 3, 4, 5, 6, 7].map(k => `C${c}|${k}`)
+  const square = ['0:0|1:0', '1:0|1:1', '0:1|1:1', '0:0|0:1']
+  const roof: Round = { kind: 'roof', x: 0, y: 0, len: 1, axis: 'x' }
+  it('a lone 1×1 cylinder: a circle from the top, a square from the front and the side', () => {
+    const v = exactViews({ hm: new HeightMap(1, 1, [0]), ramps: [], curves: [{ kind: 'cyl', x: 0, y: 0, d: 1 }] }, 1)
+    expect(sorted(v.top)).toEqual(eighths('0.5:0.5|0.5').sort())
+    expect(sorted(v.front)).toEqual([...square].sort())
+    expect(sorted(v.side)).toEqual([...square].sort())
+    expect(v.partial).toBe(false)
+  })
+  it('a 2×2 cylinder on a flat 2×2 of height 1', () => {
+    const v = exactViews({ hm: new HeightMap(2, 2, [1, 1, 1, 1]), ramps: [], curves: [{ kind: 'cyl', x: 0, y: 0, d: 2 }] }, 2)
+    const outer = ['0:0|1:0', '1:0|2:0', '0:2|1:2', '1:2|2:2', '0:0|0:1', '0:1|0:2', '2:0|2:1', '2:1|2:2']
+    expect(sorted(v.top)).toEqual([...eighths('1:1|1'), ...outer].sort())
+    expect(sorted(v.front)).toEqual([...outer, '0:1|1:1', '1:1|2:1'].sort())
+    expect(v.partial).toBe(false)
+  })
+  it('a roof along x: a half circle from the side, rectangles from the top and the front', () => {
+    const v = exactViews({ hm: new HeightMap(1, 2, [0, 0]), ramps: [], curves: [roof] }, 1)
+    expect(sorted(v.side)).toEqual(['C1:1|1|0', 'C1:1|1|1', 'C1:1|1|2', 'C1:1|1|3', '0:1|1:1', '1:1|2:1'].sort())
+    expect(sorted(v.top)).toEqual(['0:0|1:0', '0:2|1:2', '0:0|0:1', '0:1|0:2', '1:0|1:1', '1:1|1:2'].sort())
+    expect(sorted(v.front)).toEqual([...square].sort())
+    expect(v.partial).toBe(false)
+  })
+  it('a roof along y: the half circle moves to the front view', () => {
+    const v = exactViews({ hm: new HeightMap(2, 1, [0, 0]), ramps: [], curves: [{ kind: 'roof', x: 0, y: 0, len: 1, axis: 'y' }] }, 1)
+    expect(sorted(v.front)).toEqual(['C1:1|1|0', 'C1:1|1|1', 'C1:1|1|2', 'C1:1|1|3', '0:1|1:1', '1:1|2:1'].sort())
+    expect(sorted(v.side)).toEqual([...square].sort())
+  })
+  it('a column behind a roof meets the half circle only at lattice points: not partial', () => {
+    // grid lines meet a half circle of radius 1 centred on a lattice point only at lattice points (the brief expected partial)
+    const v = exactViews({ hm: new HeightMap(2, 2, [0, 0, 0, 2]), ramps: [], curves: [roof] }, 2)
+    expect(sorted(v.side)).toEqual(['C1:2|1|0', 'C1:2|1|1', 'C1:2|1|2', 'C1:2|1|3', '0:2|1:2', '1:2|2:2', '1:0|1:1', '2:0|2:1', '2:1|2:2', '1:0|2:0'].sort())
+    expect(v.partial).toBe(false)
+  })
+  it('a roof behind another, shifted one row, shows its half circle in part', () => {
+    const v = exactViews({ hm: new HeightMap(2, 3, [0, 0, 0, 0, 0, 0]), ramps: [], curves: [roof, { kind: 'roof', x: 1, y: 1, len: 1, axis: 'x' }] }, 1)
+    // the back circle (centre 1:1) crosses the front one at 60°: eighth 0 is hidden, eighth 1 shows from 60° on
+    expect(v.side).not.toContain('C1:1|1|0')
+    expect(v.side).toContain('C1:1|1|1#p')
+    expect(v.side).toContain('C1:1|1|2')
+    expect(v.side).toContain('C2:1|1|2')
+    expect(v.partial).toBe(true)
   })
 })

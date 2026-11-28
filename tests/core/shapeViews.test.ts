@@ -37,3 +37,11 @@ describe('views of shapes with ramps', () => {
     expect(f.top).toHaveLength(1); expect(f.front).toHaveLength(1); expect(f.side).toHaveLength(1)
   })
 })
+
+describe('fills of round pieces', () => {
+  it('a lone cylinder from the top: polygons covering its circle', () => {
+    const f = viewFills({ hm: new HeightMap(1, 1, [0]), ramps: [], curves: [{ kind: 'cyl', x: 0, y: 0, d: 1 }] }, 1)
+    const area = (p: [number, number][]) => Math.abs(p.reduce((s, a, i) => { const b = p[(i + 1) % p.length]; return s + a[0] * b[1] - b[0] * a[1] }, 0)) / 2
+    expect(Math.abs(f.top.reduce((s, p) => s + area(p as [number, number][]), 0) / (Math.PI / 4) - 1)).toBeLessThan(0.01)
+  })
+})

@@ -1,5 +1,5 @@
 // Shapes made of cube stacks and ramps (round 4), as 3D faces for the general sketch.
-import { CUBE, RAMP } from './pieces'
+import { CUBE, RAMP, roundPiece } from './pieces'
 import { HeightMap } from './shape'
 
 export type Dir = 'N' | 'E' | 'S' | 'W'
@@ -76,10 +76,13 @@ export function slopePlane(r: Ramp, b: number): string {
   return `s:${r.dir === 'E' || r.dir === 'W' ? 'x' : 'y'}${up ? '+' : '-'}:${r.len}:${up ? b * r.len - low : b * r.len + low}`
 }
 
-/** Every face that faces the viewer (`view` points towards the viewer). Cube faces covered by a cube or a ramp are left out. */
+/**
+ * Every face that faces the viewer (`view` points towards the viewer). Cube faces covered by a cube, a ramp or a roof
+ * are left out (a cylinder leaves the corners of the tops under it open).
+ */
 export function shapeFaces(s: Shape, view: P3): Face3[] {
-  const { hm } = s, out: Face3[] = []
-  const capped = new Set(s.ramps.flatMap(r => rampCells(r).map(([x, y]) => x + ',' + y)))
+  const { hm } = s, out: Face3[] = [], rounds = s.curves ?? []
+  const capped = new Set([...s.ramps.flatMap(rampCells), ...rounds.filter(c => c.kind === 'roof').flatMap(roundCells)].map(([x, y]) => x + ',' + y))
   const filled = (x: number, y: number, z: number) => z >= 0 && z < H(hm, x, y)
   for (const [x, y, z] of hm.cubes()) {
     const owner = `c:${x},${y},${z}`
@@ -90,6 +93,10 @@ export function shapeFaces(s: Shape, view: P3): Face3[] {
   }
   s.ramps.forEach((r, i) => {
     for (const f of RAMP.faces({ ...r, z: baseZ(s, r) })) if (dot(f.n, view) > 1e-9) out.push({ pts: f.pts, plane: f.plane, owner: 'r:' + i })
+  })
+  rounds.forEach((c, i) => {
+    const { t, p } = roundPiece(c)
+    for (const f of t.faces({ ...p, z: H(hm, c.x, c.y) })) if (dot(f.n, view) > 1e-9) out.push({ pts: f.pts, plane: f.plane, owner: 'v:' + i })
   })
   return out
 }
