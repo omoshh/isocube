@@ -298,4 +298,35 @@ describe('Curves set (round 4, phase 3a)', () => {
     expect(root.querySelectorAll('.g-ans polyline').length).toBe([...answer].filter(isArcKey).length)
     s.destroy()
   })
+
+  it('CV-016: the edge -2:2|-3:3 drawn as 2 strokes through -2.5:2.5 is not a mistake', async () => {
+    const { puzzle } = await load()
+    const { entryShape } = await import('../../src/core/generator')
+    const { shapeEdges } = await import('../../src/core/sketch')
+    const { isArcKey } = await import('../../src/core/arcs')
+    const root = sized(412, 915)
+    const s = await puzzle.mountViewsPuzzle(root, file, 'CV-016')
+    const answer = shapeEdges(entryShape(file.puzzles.find(p => p.id === 'CV-016')!)).shape
+    expect(answer.has('-2:2|-3:3')).toBe(true)
+    const rest = [...answer].filter(k => !isArcKey(k) && k !== '-2:2|-3:3').map(k => { const [a, b] = segEnds(k); return { a, b } })
+    const m = { t: -2.5, m: 2.5 }
+    s.editor.add([...rest, { a: { t: -2, m: 2 }, b: m }, { a: m, b: { t: -3, m: 3 } }], [...answer].filter(isArcKey))
+    expect(s.editor.drawing.lines).toContain('-2.5:2.5|-2:2') // stored as drawn: no migration
+    button(root, 'Check').click()
+    expect(root.querySelector('.vp-counts-text')!.textContent).toBe('Solved')
+    s.destroy()
+  })
+
+  it('a wrong line drawn as 2 strokes is 1 mistake and is highlighted', async () => {
+    const { puzzle } = await load()
+    const root = sized(412, 915)
+    const s = await puzzle.mountViewsPuzzle(root, file, 'CV-002')
+    const m = { t: 20, m: 0.5 }
+    s.editor.addLines([{ a: { t: 20, m: 0 }, b: m }, { a: m, b: { t: 20, m: 1 } }])
+    button(root, 'Check').click()
+    expect(root.querySelector('.vp-counts-text')!.textContent).toMatch(/missing, 1 mistake$/)
+    expect(root.querySelectorAll('line.g-mistake').length).toBe(1)
+    s.destroy()
+  })
 })
+

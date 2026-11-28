@@ -1,6 +1,7 @@
 import { countsAsSolved } from '../../core/lives'
 import { checkDrawing } from '../../core/checker'
 import { DrawingEditor, type Bounds } from '../../core/drawing'
+import { canonLines } from '../../core/geometry'
 import type { PuzzleFile } from '../../core/generator'
 import { computeEdges, HeightMap } from '../../core/shape'
 import { rotate180 } from '../../core/visibility'
@@ -115,7 +116,7 @@ export async function mountPuzzle(root: HTMLElement, e: Puzzle) {
   const goNext = () => { location.hash = e.nextRoute }
 
   async function check() {
-    const d = editor.drawing, result = checkDrawing(new Set([...d.lines, ...d.arcs!]), answer) // an arc is a mistake unless the puzzle has rounds
+    const d = editor.drawing, result = checkDrawing(new Set([...canonLines(d.lines), ...d.arcs!]), answer) // an arc is a mistake unless the puzzle has rounds
     checked = true; answerOn = false; ansBtn.setAttribute('aria-pressed', 'false'); answerOff()
     grid.setOverlay({ kind: 'check', result })
     counts.textContent = result.correct ? S.solved : S.counts(result.missing.size, result.mistakes.size)

@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { eighthPoint } from '../../src/core/arcs'
-import { proj, segKey, segEnds, linePieces, ptKey, toUV, samePt, segTriangles, triEdges, triAt, triNeighbours, gridSegKey } from '../../src/core/geometry'
+import { proj, segKey, segEnds, linePieces, ptKey, toUV, samePt, segTriangles, triEdges, triAt, triNeighbours, gridSegKey, canonLines } from '../../src/core/geometry'
 
 test('proj matches the page', () => { expect(proj(1,0,0)).toEqual({t:1,m:0}); expect(proj(0,1,0)).toEqual({t:-1,m:1}); expect(proj(0,0,1)).toEqual({t:0,m:1}) })
 test('segKey is undirected', () => { const p={t:0,m:0}, q={t:1,m:0}; expect(segKey(p,q)).toBe(segKey(q,p)) })
@@ -58,4 +58,29 @@ test('linePieces cuts a line ending on a silhouette crossing at the lattice poin
   expect(linePieces({ a: { t: -1, m: 4 }, b: X })).toEqual(['-1:4|-2~0.5:5~-0.5'])
   // a √2 line cut at a crossing (its √2 offset is not whole): stays one piece, as before
   expect(linePieces({ a: { t: 0, m: 0, rt: 1, rm: 0 }, b: { t: 0, m: 3, rt: 1, rm: 0.5 } })).toHaveLength(1)
+})
+
+test('canonLines: two halves through an edge midpoint give the unit key', () => {
+  expect(canonLines(['-2.5:2.5|-2:2', '-2.5:2.5|-3:3'])).toEqual(['-2:2|-3:3'])
+})
+test('canonLines: overlapping pieces join, then split at lattice points', () => {
+  expect(canonLines(['0:0|0:1', '0:0.5|0:1', '0:1|0:1.5'])).toEqual(['0:0|0:1', '0:1|0:1.5'])
+})
+test('canonLines: lattice → crossing plus crossing → lattice along one line', () => {
+  const c = { t: -2, m: 5, rt: 0.5, rm: -0.5 }
+  const ks = [...linePieces({ a: { t: -1, m: 4 }, b: c }), ...linePieces({ a: c, b: { t: -3, m: 6 } })]
+  expect(ks).toHaveLength(3)
+  expect(canonLines(ks)).toEqual(['-1:4|-2:5', '-2:5|-3:6'])
+})
+test('canonLines: √2 pieces on one line join', () => {
+  expect(canonLines(['0~0.5:0~0|0~0.5:0.5~0', '0~0.5:0.5~0|0~0.5:1~0'])).toEqual(['0~0.5:0~0|0~0.5:1~0'])
+})
+test('canonLines: lines that are not collinear stay apart', () => {
+  expect(canonLines(['0:0.5|0:1', '1:0|1:0.5'])).toEqual(['0:0.5|0:1', '1:0|1:0.5']) // parallel
+  expect(canonLines(['0.5:0|1:0', '0:0.5|0:1', '0:1|1:0'])).toEqual(['0.5:0|1:0', '0:0.5|0:1', '0:1|1:0'])
+  expect(canonLines(['0:0|1:0', '2:0|3:0'])).toEqual(['0:0|1:0', '2:0|3:0']) // collinear with a gap
+})
+test('canonLines: pieces touching at a lattice point keep their keys', () => {
+  const ks = ['0:0|0:1', '0:1|0:2', '0:0|1:0', '0:0|2:1', '2:1|4:2', '0:0|1:1', '1:1|2:2']
+  expect(canonLines(ks)).toEqual([...ks].sort())
 })

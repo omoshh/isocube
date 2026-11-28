@@ -87,6 +87,42 @@ function crossingPieces(a: Pt, b: Pt): SegKey[] | null {
   return cuts.slice(1).map((q, i) => segKey(cuts[i], q))
 }
 
+/** A coordinate as [rational, √2] parts. Sums, differences and products of the dyadic numbers of keys are exact in floats. */
+type Q2 = [number, number]
+const qt = (p: Pt): Q2 => [p.t, p.rt ?? 0], qm = (p: Pt): Q2 => [p.m, p.rm ?? 0]
+const qsub = (a: Q2, b: Q2): Q2 => [a[0] - b[0], a[1] - b[1]]
+const qmul = (a: Q2, b: Q2): Q2 => [a[0] * b[0] + 2 * a[1] * b[1], a[0] * b[1] + a[1] * b[0]]
+/** r lies on the line through p and q (exact: the cross product is 0 in both parts). */
+function onLine(p: Pt, q: Pt, r: Pt): boolean {
+  const c = qsub(qmul(qsub(qt(q), qt(p)), qsub(qm(r), qm(p))), qmul(qsub(qm(q), qm(p)), qsub(qt(r), qt(p))))
+  return c[0] === 0 && c[1] === 0
+}
+
+/** Stored line pieces → the keys they would have been drawn as in single strokes: collinear pieces that touch or overlap
+ *  join into one segment, cut again by linePieces. So where strokes start and end (a midpoint, a crossing) does not change
+ *  the keys. Pieces already cut at lattice points (as linePieces gives) come back unchanged. Exact. */
+export function canonLines(keys: SegKey[]): SegKey[] {
+  const groups: [Pt, Pt][][] = []
+  for (const k of keys) {
+    const [a, b] = segEnds(k), g = groups.find(([[p, q]]) => onLine(p, q, a) && onLine(p, q, b))
+    if (g) g.push([a, b]); else groups.push([[a, b]])
+  }
+  const out = new Set<SegKey>()
+  for (const g of groups) {
+    const [p, q] = g[0], dt = qsub(qt(q), qt(p)), pos = dt[0] || dt[1] ? qt : qm // order by t, by m on a vertical line
+    const cmp = (x: Pt, y: Pt) => { const d = qsub(pos(x), pos(y)); return sign2(d[0], d[1]) }
+    const segs = g.map(([a, b]) => (cmp(a, b) < 0 ? [a, b] : [b, a])).sort((x, y) => cmp(x[0], y[0]))
+    let [s, e] = segs[0]
+    for (const [a, b] of segs.slice(1)) {
+      if (cmp(a, e) <= 0) { if (cmp(b, e) > 0) e = b; continue } // touches or overlaps
+      for (const k of linePieces({ a: s, b: e })) out.add(k)
+      ;[s, e] = [a, b]
+    }
+    for (const k of linePieces({ a: s, b: e })) out.add(k)
+  }
+  return [...out].sort()
+}
+
 export function triAt(u: number, v: number): TriKey {
   const t = u / S
   return Math.floor(t) + ',' + Math.floor(v - t / 2) + ',' + Math.floor(v + t / 2)
