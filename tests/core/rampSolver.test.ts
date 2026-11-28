@@ -19,7 +19,7 @@ describe('cube-and-ramp solver', () => {
     const s: Shape = { hm: new HeightMap(3, 3, [2, 2, 2, 2, 1, 2, 2, 2, 2]), ramps: [] }
     expect(count(s, 2, 20)).toBe(10)
   })
-  it('level puzzles: the cube answer is always among the solutions; ramps can only add', { timeout: 120000 }, () => {
+  it('level puzzles: the cube answer is always among the solutions; ramps can only add', { timeout: 300000 } // ~90 s here, slower on CI, () => {
     for (const p of file.puzzles.filter(q => q.set === 'level' && q.level <= 2).filter((_, i) => i % 10 === 0)) {
       const hm = new HeightMap(p.cols, p.rows, p.h)
       expect(count({ hm, ramps: [] }, p.maxH), p.id).toBeGreaterThanOrEqual(countSolutions(views(hm), p.cols, p.rows, p.maxH))

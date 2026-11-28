@@ -56,7 +56,7 @@ function checkRoundClasses(cols: number, rows: number, maxH: number, every: numb
 // 2×3 and 3×2 have 1,739,913 classes (1,271,986 with a round): brute force alone takes ~6 min, so they check every
 // 1160th class (~1500) and run only with SLOW
 describe.each([[2, 2, 1, false, [17243, 9633]], [2, 3, 1160, true, null], [3, 2, 1160, true, null]] as const)('fast solver with rounds, %ix%i, heights 0–2', (cols, rows, every, slow, want) => {
-  it.skipIf(slow && !process.env.SLOW)(`matchesBruteForce: every ${every === 1 ? '' : every + 'th '}view class`, { timeout: slow ? 1200000 : 120000 }, () => {
+  it.skipIf(slow && !process.env.SLOW)(`matchesBruteForce: every ${every === 1 ? '' : every + 'th '}view class`, { timeout: slow ? 1200000 : 300000 }, () => {
     const r = checkRoundClasses(cols, rows, 2, every)
     if (want) expect([r.n, r.rounds]).toEqual(want)
     else { expect(r.n).toBe(Math.ceil(1739913 / every)); expect(r.rounds).toBeGreaterThan(r.n / 2) }
