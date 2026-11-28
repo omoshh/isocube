@@ -1,7 +1,7 @@
 import { HeightMap, visibleFaces } from './shape'
 import { exactViews } from './exactViews'
 import { solveShapes } from './fastSolver'
-import { fromEntryRamps, fromEntryRounds, mirrorShape, rampCells, roundCells, type EntryRound, turnShape, validShape, type Dir, type EntryRamp, type Ramp, type Shape } from './solid'
+import { fromEntryRamps, fromEntryRounds, mirrorShape, rampCells, roundCells, type EntryRound, type Round, turnShape, validShape, type Dir, type EntryRamp, type Ramp, type Shape } from './solid'
 import { gridSegKey } from './geometry'
 import { sameViews, views, type ViewSet } from './views'
 import { fairPicture, fairShape } from './visibility'
@@ -204,6 +204,30 @@ export function slopeCandidate(cols: number, rows: number, maxH: number, r: Rng,
   const s = { hm, ramps }
   if (!ramps.length || !fairShape(s, maxH)) return null
   const r2 = solveShapes(exactViews(s, maxH), cols, rows, maxH, { limit: 2, budget })
+  return r2.count === 1 && !r2.gaveUp ? s : null
+}
+
+const ROUNDS: Round[] = [{ kind: 'cyl', x: 0, y: 0, d: 1 }, { kind: 'cyl', x: 0, y: 0, d: 2 },
+  ...(['x', 'y'] as const).flatMap(axis => ([1, 2] as const).map((len): Round => ({ kind: 'roof', x: 0, y: 0, len, axis })))]
+/** A stair shape with 1–3 round pieces (no ramps), or null when it is not fair, has more than one solution, or the
+ *  solver hits `budget` steps or runs `timeoutMs`. */
+export function curveCandidate(cols: number, rows: number, maxH: number, r: Rng, o: { budget?: number; timeoutMs?: number }): Shape | null {
+  const hm = stairShape(cols, rows, maxH, r)
+  // every round that fits, 2×2 cylinders and 2×2 roofs weighted ×3 (the owner wants bigger pieces)
+  const curves: Round[] = [], want = 1 + pick(r, 3)
+  while (curves.length < want) {
+    const fits: Round[] = []
+    for (let x = 0; x < cols; x++) for (let y = 0; y < rows; y++) for (const k of ROUNDS) {
+      const c = { ...k, x, y }
+      if (validShape({ hm, ramps: [], curves: [...curves, c] }, maxH)) for (let w = (c.kind === 'cyl' ? c.d : c.len) > 1 ? 3 : 1; w > 0; w--) fits.push(c)
+    }
+    if (!fits.length) break
+    curves.push(fits[pick(r, fits.length)])
+  }
+  const s: Shape = { hm, ramps: [], curves }
+  if (!curves.length || !fairShape(s, maxH)) return null // fairShape also refuses partly hidden lines
+  const deadline = o.timeoutMs === undefined ? undefined : performance.now() + o.timeoutMs
+  const r2 = solveShapes(exactViews(s, maxH), cols, rows, maxH, { limit: 2, budget: o.budget, deadline })
   return r2.count === 1 && !r2.gaveUp ? s : null
 }
 

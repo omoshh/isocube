@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { HeightMap } from '../../src/core/shape'
 import { views } from '../../src/core/views'
-import { entryShape, shapeDistance, LEVELS, clampSpec, countSolutions, makeEndless, makePuzzle, makeSlopeCandidate, parseSpec, pickVaried, rng, sampleShape, specKey } from '../../src/core/generator'
+import { curveCandidate, entryShape, shapeDistance, LEVELS, clampSpec, countSolutions, makeEndless, makePuzzle, makeSlopeCandidate, parseSpec, pickVaried, rng, sampleShape, specKey } from '../../src/core/generator'
 import { mirrorShape, toEntryRamps, turnShape, type Shape } from '../../src/core/solid'
-import { fairPicture } from '../../src/core/visibility'
+import { fairPicture, fairShape } from '../../src/core/visibility'
+import { exactViews } from '../../src/core/exactViews'
+import { solveShapes } from '../../src/core/fastSolver'
 import oldCandidates from '../fixtures/slope-candidates.json'
 
 const key = (h: HeightMap) => { const v = views(h); return [v.top, v.front, v.side].map(s => [...s].sort().join(',')).join('/') }
@@ -111,4 +113,16 @@ describe('round pieces in entries', () => {
     const a = entryShape(base), b = entryShape({ ...base, curves: [['c', 0, 0, 1]] })
     expect(shapeDistance(a, b)).toBe(1)
   })
+})
+
+describe('curves candidate', () => {
+  it('curveCandidate gives a fair round shape with one solution', () => {
+    let s: Shape | null = null
+    for (let seed = 1; seed <= 200 && !s; seed++) s = curveCandidate(3, 3, 3, rng(seed), {})
+    expect(s).not.toBeNull()
+    expect(s!.curves!.length).toBeGreaterThan(0)
+    expect(s!.ramps).toEqual([])
+    expect(fairShape(s!, 3)).toBe(true)
+    expect(solveShapes(exactViews(s!, 3), 3, 3, 3).count).toBe(1)
+  }, 20000)
 })

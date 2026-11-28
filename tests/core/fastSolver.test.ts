@@ -96,6 +96,7 @@ describe('fast solver', () => {
     const r = solveShapes(exactViews(s, 3), 3, 4, 3, { budget: 10 })
     expect(r.gaveUp).toBe(true)
     expect(solveShapes(exactViews(s, 3), 3, 4, 3).gaveUp).toBe(false)
+    expect(solveShapes(exactViews(s, 3), 3, 4, 3, { deadline: performance.now() - 1 }).gaveUp).toBe(true) // past the deadline
   })
 
   // the old solver is the slow side (~1.4 s a 3×3, ~9 s a 3×4, up to ~60 s): a fixed 100 candidates, only every 8th

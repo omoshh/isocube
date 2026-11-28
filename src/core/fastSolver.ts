@@ -26,15 +26,15 @@ const span = (k: string) => {
   return e
 }
 
-type Opts = { limit?: number; budget?: number; onSolution?: (s: Shape) => void }
+type Opts = { limit?: number; budget?: number; deadline?: number; onSolution?: (s: Shape) => void }
 
 /**
  * How many shapes (up to `limit`, default 2) have views `v`. `budget` caps the search steps: when hit, the search
- * stops with `gaveUp` (the count is then only a lower bound). Targets must have no partly hidden line (`#p`).
+ * stops with `gaveUp` (the count is then only a lower bound); so does passing `deadline` (a `performance.now()` time). Targets must have no partly hidden line (`#p`).
  */
 export function solveShapes(v: ViewSet, cols: number, rows: number, maxH: number, o: Opts = {}): { count: number; gaveUp: boolean } {
   if ([...v.top, ...v.front, ...v.side].some(k => k.endsWith('#p'))) throw new Error('target views have a partly hidden line')
-  const limit = o.limit ?? 2, budget = o.budget ?? Infinity
+  const limit = o.limit ?? 2, budget = o.budget ?? Infinity, deadline = o.deadline ?? Infinity
   // caps: nothing in a column (row) rises above the highest line of the front (side) view over it
   const cap = (keys: Set<string>, lo: number) => {
     let top = 0
@@ -138,7 +138,7 @@ export function solveShapes(v: ViewSet, cols: number, rows: number, maxH: number
   const done = () => count >= limit || gaveUp
   const rec = (k: number): void => {
     if (done()) return
-    if (++steps > budget) { gaveUp = true; return }
+    if (++steps > budget || performance.now() > deadline) { gaveUp = true; return }
     if (k === cols * rows) { if (sameAll()) { count++; o.onSolution?.(shapeNow()) } return }
     const x = Math.floor(k / rows), y = k % rows
     const next = () => { if (topOk(x, y) && cellOk(x, y) && (y < rows - 1 || columnOk(x))) rec(k + 1) }
