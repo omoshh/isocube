@@ -1,7 +1,7 @@
 import type { HeightMap } from '../../core/shape'
 import { exactViews } from '../../core/exactViews'
 import { viewFills } from '../../core/shapeViews'
-import type { Ramp } from '../../core/solid'
+import type { Ramp, Round } from '../../core/solid'
 import { viewLabels, viewLines, type Labels } from '../../core/views'
 import { mk } from '../grid/gestures'
 import { h } from '../dom'
@@ -33,10 +33,18 @@ function shapeViewSVG(W: number, H: number, fills: [number, number][][], lines: 
   for (let i = 0; i <= W; i++) mk('line', { x1: i, y1: 0, x2: i, y2: H, class: 'vgrid' }, svg)
   for (let j = 0; j <= H; j++) mk('line', { x1: 0, y1: j, x2: W, y2: j, class: 'vgrid' }, svg)
   for (const k of lines) {
+    if (k[0] === 'C') { mk('path', { d: arcPath(k), class: 'vline' }, svg); continue }
     const [[x1, y1], [x2, y2]] = k.replace('#p', '').split('|').map(p => p.split(':').map(Number))
     mk('line', { x1, y1, x2, y2, class: 'vline' }, svg)
   }
   return h('figure', { class: 'view' }, svg, h('figcaption', { text: title }))
+}
+
+/** A view arc key `C<cx>:<cy>|<r>|<k>`: eighth k of the circle, angles counter-clockwise on screen (y down). */
+function arcPath(k: string): string {
+  const [c, r, e] = k.slice(1).replace('#p', '').split('|'), [cx, cy] = c.split(':').map(Number), R = +r
+  const pt = (n: number) => `${cx + R * Math.cos((n * Math.PI) / 4)} ${cy - R * Math.sin((n * Math.PI) / 4)}`
+  return `M${pt(+e)} A${R} ${R} 0 0 0 ${pt(+e + 1)}`
 }
 
 function keyView(): HTMLElement {
@@ -44,10 +52,10 @@ function keyView(): HTMLElement {
 }
 
 /** 2×2 views (KEY, TOP / SIDE, FRONT as the page orders them) with a HIDE VIEWS toggle; folded shows a KEY badge. */
-export function createViewsPanel(hm: HeightMap, maxH: number, ramps: Ramp[] = []): HTMLElement {
+export function createViewsPanel(hm: HeightMap, maxH: number, ramps: Ramp[] = [], curves?: Round[]): HTMLElement {
   let views: HTMLElement
-  if (ramps.length) {
-    const s = { hm, ramps }, v = exactViews(s, maxH), f = viewFills(s, maxH)
+  if (ramps.length || curves?.length) {
+    const s = { hm, ramps, curves }, v = exactViews(s, maxH), f = viewFills(s, maxH)
     views = h('div', { class: 'views' }, keyView(), shapeViewSVG(hm.cols, hm.rows, f.top, v.top, S.top),
       shapeViewSVG(hm.rows, maxH, f.side, v.side, S.side), shapeViewSVG(hm.cols, maxH, f.front, v.front, S.front))
   } else {

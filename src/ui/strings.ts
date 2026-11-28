@@ -13,6 +13,7 @@ export const S = {
   level: (n: number) => `Level ${n}`,
   endless: 'Endless',
   slopesN: (n: number) => `Slopes ${n}`, slopesSizes: ['3×3–3×4', '4×4×3', '4×5×4'],
+  curvesN: (n: number) => `Curves ${n}`, curvesSizes: ['3×3–3×4', '4×4×3', '4×5×4'],
   endlessSub: (cols: number, rows: number, h: number) => `Endless, ${cols}×${rows}×${h}`,
   sizeSub: (cols: number, rows: number, h: number) => `${cols}×${rows}×${h}`, // under the title Endless
   slowHint: 'No puzzle yet. A smaller size is faster.', smaller: 'Pick a smaller size', noPuzzle: 'No puzzle found at this size.',

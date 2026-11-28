@@ -249,7 +249,7 @@ describe('endless picker (round 4)', () => {
   it('slopesTilesBySizeHiddenWhenEmpty', async () => {
     const { levels, storage } = await load()
     const sl = file.puzzles.find(p => p.id === 'SL-001')!
-    const big = { ...file, puzzles: [...file.puzzles.filter(p => p.set !== 'slopes' || p.level === 0), { ...sl, id: 'SL2-001', level: 2 }, { ...sl, id: 'SL2-002', level: 2 }] }
+    const big = { ...file, puzzles: [...file.puzzles.filter(p => p.set !== 'curves' && (p.set !== 'slopes' || p.level === 0)), { ...sl, id: 'SL2-001', level: 2 }, { ...sl, id: 'SL2-002', level: 2 }] }
     await storage.saveLast({ kind: 'views', level: 2, n: 2, route: '#/views/SL2-002' })
     const root = sized(), s = await levels.mountLevels(root, big)
     const tiles = [...root.querySelectorAll('.tile')].map(t => t.getAttribute('data-level') ?? (t.getAttribute('data-slopes') && 's' + t.getAttribute('data-slopes')))
@@ -260,6 +260,22 @@ describe('endless picker (round 4)', () => {
     expect(s2.querySelectorAll('a.num')).toHaveLength(2)
     expect(s2.getAttribute('data-state')).toBe('last') // by the puzzle, not by level 2
     expect(root.querySelector('[data-level="2"]')!.getAttribute('data-state')).toBeNull()
+    s.destroy()
+  })
+
+  it('viewsListOrder: L1, L2, Slopes 1–3, Curves 1–3, L3–L6, Endless; an empty Curves set is hidden', async () => {
+    const { levels } = await load()
+    const name = (t: Element) => t.querySelector('.tile-name')!.textContent
+    let root = sized(), s = await levels.mountLevels(root, file)
+    expect([...root.querySelectorAll('.tile')].map(name)).toEqual(['Level 1', 'Level 2', 'Slopes 1', 'Slopes 2', 'Slopes 3',
+      'Curves 1', 'Curves 2', 'Curves 3', 'Level 3', 'Level 4', 'Level 5', 'Level 6', 'Endless'])
+    const c3 = root.querySelector('[data-set="curves"][data-curves="3"]')!
+    expect(c3.querySelector('.tile-size')!.textContent).toBe('4×5×4')
+    expect(c3.querySelectorAll('a.num')).toHaveLength(25)
+    expect(c3.querySelector('a.num')!.getAttribute('href')).toBe('#/views/CV3-001')
+    s.destroy()
+    root = sized(); s = await levels.mountLevels(root, { ...file, puzzles: file.puzzles.filter(p => p.set !== 'curves' || p.level !== 2) })
+    expect([...root.querySelectorAll('[data-set="curves"]')].map(name)).toEqual(['Curves 1', 'Curves 3'])
     s.destroy()
   })
 

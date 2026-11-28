@@ -121,10 +121,10 @@ button { font: inherit; color: inherit; }
   background: var(--surface); border: var(--stroke-border) solid var(--line); border-radius: var(--radius-tile); }
 .view svg { display: block; width: 100%; aspect-ratio: 1; max-height: 15vh; }
 .view figcaption { font: 500 var(--size-label) var(--font-ui); color: var(--muted); }
-.view svg line, .key-pic line, .key-pic polygon { vector-effect: non-scaling-stroke; }
+.view svg line, .view svg path, .key-pic line, .key-pic polygon { vector-effect: non-scaling-stroke; }
 .vcell { fill: var(--view-cell); }
 .vgrid { stroke: var(--grid-line); stroke-width: var(--stroke-grid); stroke-dasharray: var(--dash-grid); }
-.vline { stroke: var(--ink); stroke-width: var(--stroke-static); stroke-linecap: round; }
+.vline { stroke: var(--ink); stroke-width: var(--stroke-static); stroke-linecap: round; fill: none; }
 .key-pic text { font-family: var(--font-ui); font-weight: 600; fill: var(--ink); }
 .key-pic text.on-dark { fill: var(--surface); }
 .key-pic text.k-label { fill: var(--guide); }

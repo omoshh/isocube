@@ -224,7 +224,7 @@ describe('router', () => {
     const stop = startRouter(root, file)
     await vi.waitFor(() => expect(root.textContent).toContain('not built yet'))
     navigate('/levels/views')
-    await vi.waitFor(() => expect(root.querySelectorAll('.tile').length).toBe(10)) // 6 levels, 3 Slopes sizes and Endless
+    await vi.waitFor(() => expect(root.querySelectorAll('.tile').length).toBe(13)) // 6 levels, 3 Slopes sizes, 3 Curves sizes and Endless
     expect(root.children.length).toBe(1)
     navigate('/views/nope')
     await vi.waitFor(() => expect(root.textContent).toContain('Puzzle not found'))
@@ -270,6 +270,32 @@ describe('Slopes set (round 4)', () => {
     s.editor.addLines([...answer].map(k => { const [a, b] = segEnds(k); return { a, b } }))
     button(root, 'Check').click()
     await vi.waitFor(async () => expect((await storage.loadProgress()).solved).toContain('SL-001'))
+    s.destroy()
+  })
+})
+
+describe('Curves set (round 4, phase 3a)', () => {
+  it('CV-001: title, arcs in the views, the answer overlay has arcs, and the drawn answer solves it', async () => {
+    const { puzzle, storage } = await load()
+    const { entryShape } = await import('../../src/core/generator')
+    const { shapeEdges } = await import('../../src/core/sketch')
+    const { isArcKey } = await import('../../src/core/arcs')
+    const root = sized(412, 915)
+    const s = await puzzle.mountViewsPuzzle(root, file, 'CV-001')
+    expect(root.querySelector('.top-bar')!.textContent).toContain('Curves 1')
+    expect(root.querySelectorAll('.views path.vline').length).toBeGreaterThan(0)
+    // an arc path is a stroke only, as thin as the lines (else it draws as a black blob)
+    const css = readFileSync('src/ui/styles/screens.css', 'utf8')
+    expect(css).toMatch(/\.vline \{[^}]*fill: none;/)
+    expect(css).toMatch(/\.view svg path[,\s][^{]*\{ vector-effect: non-scaling-stroke; \}/)
+    const answer = shapeEdges(entryShape(file.puzzles.find(p => p.id === 'CV-001')!)).shape
+    expect([...answer].some(isArcKey)).toBe(true)
+    s.editor.add([...answer].filter(k => !isArcKey(k)).map(k => { const [a, b] = segEnds(k); return { a, b } }), [...answer].filter(isArcKey))
+    button(root, 'Check').click()
+    await vi.waitFor(async () => expect((await storage.loadProgress()).solved).toContain('CV-001'))
+    expect(root.textContent).toContain('Solved')
+    button(root, 'Answer').click() // after solving: showing the answer first would not count the solve
+    expect(root.querySelectorAll('.g-ans polyline').length).toBe([...answer].filter(isArcKey).length)
     s.destroy()
   })
 })

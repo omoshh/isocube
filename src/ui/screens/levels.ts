@@ -18,6 +18,7 @@ export async function mountLevels(root: HTMLElement, file: PuzzleFile, mode: 'vi
   const lastLevel = last?.kind === mode && !byRoute ? last.level : undefined
   // round 4: Slopes sets by size, file levels 0, 2, 3 (Slopes 1, 2, 3)
   const slopes = [0, 2, 3].map(l => file.puzzles.filter(p => p.set === 'slopes' && p.level === l))
+  const curves = [0, 2, 3].map(l => file.puzzles.filter(p => p.set === 'curves' && p.level === l))
   const tile = (data: Record<string, string>, name: string, size: string, list: PuzzleEntry[], level: number, endless?: string) => {
     const n = list.filter(p => solved.has(sid(p))).length
     const bar = h('span', { class: 'bar', 'aria-hidden': 'true' }, h('span', { style: `width:${Math.round((100 * n) / list.length)}%` }))
@@ -36,8 +37,9 @@ export async function mountLevels(root: HTMLElement, file: PuzzleFile, mode: 'vi
     h('main', { class: 'tiles' },
       ...LEVELS.filter(L => mode !== 'shadows' || L.level <= 4).flatMap(L => [tile({ 'data-level': String(L.level) }, S.level(L.level), mode === 'shadows' ? S.lights[L.level - 1] : `${L.a}×${L.b}×${L.maxH}`,
         file.puzzles.filter(p => p.set === (mode === 'reverse' ? 'reverse' : 'level') && p.level === L.level), L.level, mode === 'reverse' ? `#/reverse/E${L.level}-new` : undefined),
-        // round 4: the Slopes tiles follow level 2 in Views; an empty set is hidden (level -1: only its puzzles mark it)
-        ...(mode === 'views' && L.level === 2 ? slopes.flatMap((list, i) => list.length ? [tile({ 'data-set': 'slopes', 'data-slopes': String(i + 1) }, S.slopesN(i + 1), S.slopesSizes[i], list, -1)] : []) : [])]),
+        // round 4: the Slopes, then the Curves tiles follow level 2 in Views; an empty set is hidden (level -1: only its puzzles mark it)
+        ...(mode === 'views' && L.level === 2 ? slopes.flatMap((list, i) => list.length ? [tile({ 'data-set': 'slopes', 'data-slopes': String(i + 1) }, S.slopesN(i + 1), S.slopesSizes[i], list, -1)] : []) : []),
+        ...(mode === 'views' && L.level === 2 ? curves.flatMap((list, i) => list.length ? [tile({ 'data-set': 'curves', 'data-curves': String(i + 1) }, S.curvesN(i + 1), S.curvesSizes[i], list, -1)] : []) : [])]),
       ...(mode === 'views' ? [endlessPicker(spec)] : [])))
   root.append(el)
   return { destroy: () => el.remove() }
