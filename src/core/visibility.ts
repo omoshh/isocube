@@ -26,16 +26,16 @@ export function fairPicture(hm: HeightMap): boolean {
   return neededCubes(hm).every(([x, y, z]) => seen.has(key(x, y, z)))
 }
 
-/** Round 4: every ramp and every needed cube shows in the front or the back picture; no line of the front picture
- *  or of a view ends between lattice points. */
+/** Round 4: every ramp, round piece and needed cube shows in the front or the back picture; no line of the front
+ *  picture or of a view ends between lattice points (or, behind a round piece, anywhere but on its silhouette). */
 export function fairShape(s: Shape, maxH: number): boolean {
   const { cols, rows } = s.hm, front = shapeEdges(s)
   if (front.partial || exactViews(s, maxH).partial) return false
   const seen = new Set(front.owners)
   for (const o of shapeEdges(rotateShape(s)).owners) {
-    if (o.startsWith('r:')) { seen.add(o); continue }
+    if (o.startsWith('r:') || o.startsWith('v:')) { seen.add(o); continue } // rotateShape keeps ramp and round order
     const [x, y, z] = o.slice(2).split(',').map(Number)
     seen.add(`c:${cols - 1 - x},${rows - 1 - y},${z}`)
   }
-  return s.ramps.every((_, i) => seen.has('r:' + i)) && neededCubes(s.hm).every(([x, y, z]) => seen.has(`c:${x},${y},${z}`))
+  return s.ramps.every((_, i) => seen.has('r:' + i)) && (s.curves ?? []).every((_, i) => seen.has('v:' + i)) && neededCubes(s.hm).every(([x, y, z]) => seen.has(`c:${x},${y},${z}`))
 }

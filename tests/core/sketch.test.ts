@@ -1,9 +1,11 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { linePieces } from '../../src/core/geometry'
+import { linePieces, ptKey, segKey } from '../../src/core/geometry'
 import type { PuzzleFile } from '../../src/core/generator'
 import { computeEdges, HeightMap } from '../../src/core/shape'
 import { shapeEdges } from '../../src/core/sketch'
+import { silhouetteCrossings } from '../../src/core/snap'
+import { rotateShape, type Shape } from '../../src/core/solid'
 
 const file: PuzzleFile = JSON.parse(readFileSync('public/puzzles.json', 'utf8'))
 const key = (t: number, m: number, t2: number, m2: number) => linePieces({ a: { t, m }, b: { t: t2, m: m2 } })
@@ -41,5 +43,60 @@ describe('sketch: iso edges', () => {
     const e = shapeEdges({ hm: new HeightMap(3, 2, [0, 0, 0, 0, 2, 0]), ramps: [{ x: 0, y: 1, len: 2, dir: 'E' }] }, { clip: true })
     expect(e.shape).not.toContain('-1:1|1:2') // the whole piece
     expect(e.shape).toContain('-1:1|0:1.5') // up to where the column hides it
+  })
+})
+
+describe('round pieces', () => {
+  // hand-worked: a 1×1 cylinder's circles have r ½ around (t, m) = proj(x+½, y+½, z); its silhouettes are eighths 3
+  // (t − √2/2) and 7 (t + √2/2); eighths 3–6 of the bottom face the viewer
+  const P = (t: number, m: number, rt = 0, rm = 0) => ({ t, m, rt, rm })
+  const cyl = (ct: number, cm: number) => [
+    ...[0, 1, 2, 3, 4, 5, 6, 7].map(k => `Az|${ct}:${cm + 1}|0.5|${k}`),
+    ...[3, 4, 5, 6].map(k => `Az|${ct}:${cm}|0.5|${k}`),
+    // each silhouette is cut at the lattice point of its rational part (m + ½)
+    segKey(P(ct, cm, -0.5, 0.25), P(ct, cm + 0.5, -0.5, 0.25)), segKey(P(ct, cm + 0.5, -0.5, 0.25), P(ct, cm + 1, -0.5, 0.25)),
+    segKey(P(ct, cm, 0.5, -0.25), P(ct, cm + 0.5, 0.5, -0.25)), segKey(P(ct, cm + 0.5, 0.5, -0.25), P(ct, cm + 1, 0.5, -0.25)),
+  ]
+  const stack: Shape = { hm: new HeightMap(1, 1, [1]), ramps: [], curves: [{ kind: 'cyl', x: 0, y: 0, d: 1 }] }
+  // the top's back edges -1:2–0:2 (m = 2) and 1:1–0:2 (t + m = 2) end where they meet silhouettes 3 and 7
+  const leftX = P(0, 2, -0.5, 0), rightX = P(0, 2, 0.5, -0.5)
+  const clipped = [segKey({ t: -1, m: 2 }, leftX), segKey({ t: 1, m: 1 }, rightX)]
+  const stackAnswer = [
+    ...cyl(0, 1.5), ...clipped,
+    ...[[0, 0, 1, 0], [0, 0, -1, 1], [0, 0, 0, 1], [1, 0, 1, 1], [-1, 1, -1, 2], [0, 1, 1, 1], [0, 1, -1, 2]].flatMap(([a, b, c, d]) => key(a, b, c, d)),
+  ]
+
+  it('a lone 1×1 cylinder on the floor: top ellipse, front half of the bottom, 2 silhouettes', () => {
+    const e = shapeEdges({ hm: new HeightMap(1, 1, [0]), ramps: [], curves: [{ kind: 'cyl', x: 0, y: 0, d: 1 }] })
+    expect([...e.shape].sort()).toEqual(cyl(0, 0.5).sort())
+    expect(e.partial).toBe(false)
+    expect(e.owners).toContain('v:0')
+  })
+  it('cylinder on a cube clips back edges at the silhouette', () => {
+    const e = shapeEdges(stack)
+    expect(e.partial).toBe(false)
+    expect([...e.shape].sort()).toEqual(stackAnswer.sort())
+    expect(e.shape).not.toContain('-1:2|0:2')
+    expect(e.shape).not.toContain('0:2|1:1')
+    const sil = (rt: number, rm: number) => silhouetteCrossings([segKey(P(0, 1.5, rt, rm), P(0, 2.5, rt, rm))]).map(ptKey)
+    expect(sil(-0.5, 0.25)).toContain(ptKey(leftX))
+    expect(sil(0.5, -0.25)).toContain(ptKey(rightX))
+  })
+  it('a cube left-front of a floor cylinder: partial', () => {
+    // a cube's vertical edge meets the lattice ellipse only at an eighth point (here eighth 5), but the cube's top
+    // edge t + m = 2 hides the left silhouette up to a crossing: a partly hidden silhouette
+    const e = shapeEdges({ hm: new HeightMap(2, 1, [1, 0]), ramps: [], curves: [{ kind: 'cyl', x: 1, y: 0, d: 1 }] })
+    expect(e.partial).toBe(true)
+  })
+  it('back picture clips exactly', () => {
+    const e = shapeEdges(rotateShape(stack), { clip: true })
+    for (const k of clipped) expect(e.shape).toContain(k)
+    expect([...e.shape].sort()).toEqual(stackAnswer.sort())
+  })
+  it('partly hidden seams do not make the picture partial', () => {
+    // a 2×2 cylinder on 4 columns: the seams between the column tops run under it
+    const e = shapeEdges({ hm: new HeightMap(2, 2, [1, 1, 1, 1]), ramps: [], curves: [{ kind: 'cyl', x: 0, y: 0, d: 2 }] })
+    expect(e.seams.size).toBeGreaterThan(0)
+    expect(e.partial).toBe(false)
   })
 })

@@ -10,7 +10,7 @@ export type Arc = { plane: Plane; c: Pt; r: Radius; k0: number; n: number }
 export type ArcKey = string
 
 const X: Pt = { t: 1, m: 0 }, Y: Pt = { t: -1, m: 1 }, Z: Pt = { t: 0, m: 1 }
-const BASIS: Record<Plane, [Pt, Pt]> = { z: [X, Y], y: [X, Z], x: [Y, Z] }
+export const BASIS: Record<Plane, [Pt, Pt]> = { z: [X, Y], y: [X, Z], x: [Y, Z] }
 const PLANES: Plane[] = ['z', 'y', 'x']
 // cos and sin of k·45° as [rational part, √2 part]
 const C8: [number, number][] = [[1, 0], [0, 0.5], [0, 0], [0, -0.5], [-1, 0], [0, -0.5], [0, 0], [0, 0.5]]

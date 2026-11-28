@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { HeightMap } from '../../src/core/shape'
-import { fairPicture, neededCubes, rotate180 } from '../../src/core/visibility'
+import { shapeEdges } from '../../src/core/sketch'
+import type { Shape } from '../../src/core/solid'
+import { fairPicture, fairShape, neededCubes, rotate180 } from '../../src/core/visibility'
 
 describe('rotate180', () => {
   it('turns the figure half a turn', () => {
@@ -29,5 +31,19 @@ describe('fairPicture', () => {
   })
   it('true for a single column', () => {
     expect(fairPicture(new HeightMap(1, 1, [3]))).toBe(true)
+  })
+})
+
+describe('fairShape with round pieces', () => {
+  it('true for a lone cylinder', () => {
+    expect(fairShape({ hm: new HeightMap(1, 1, [0]), ramps: [], curves: [{ kind: 'cyl', x: 0, y: 0, d: 1 }] }, 3)).toBe(true)
+  })
+  it('false when a cylinder is hidden in a pit (behind taller columns) from the front and the back', () => {
+    // walls 3 high round a 1×1 cylinder on the floor: its top (height 1) is 2 below the rim, too deep to see into
+    const pit = new HeightMap(3, 3, [3, 3, 3, 3, 0, 3, 3, 3, 3])
+    expect(fairShape({ hm: pit, ramps: [] }, 3)).toBe(true)
+    const s: Shape = { hm: pit, ramps: [], curves: [{ kind: 'cyl', x: 1, y: 1, d: 1 }] }
+    expect(shapeEdges(s).partial).toBe(false)
+    expect(fairShape(s, 3)).toBe(false)
   })
 })
