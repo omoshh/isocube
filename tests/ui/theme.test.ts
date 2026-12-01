@@ -45,7 +45,7 @@ describe('tokens', () => {
   })
   it('marksNotAccents', () => {
     const accents = Object.values(ACCENT_HEX).map(h => h.toUpperCase())
-    for (const b of [light, dark])
+    for (const b of [light, dark, mode('aero', 'light'), mode('aero', 'dark')])
       for (const m of ['mark-missing', 'mark-mistake']) expect(accents).not.toContain(tok(b, m)!.toUpperCase())
   })
 })
@@ -55,6 +55,34 @@ describe('style tokens', () => {
   it('every style x mode block sets the Paper light colour variables', () => {
     for (const s of ['paper', 'blueprint', 'concrete']) for (const m of ['light', 'dark'])
       expect(vars(mode(s, m)), `${s} ${m}`).toEqual(vars(light))
+    // Aero adds its glass and gloss tokens to the same set
+    for (const m of ['light', 'dark'])
+      expect(vars(mode('aero', m)).filter(v => !AERO_EXTRA.includes(v)), `aero ${m}`).toEqual(vars(light))
+  })
+  const AERO_EXTRA = ['glass', 'glass-border', 'glass-shadow', 'gloss', 'gloss-shadow', 'gloss-ink', 'gloss-ink-shadow', 'on-gloss-ink', 'sky']
+  it('Aero light follows canvas row I; both modes set every glass token', () => {
+    const l = mode('aero', 'light')
+    expect(tok(l, 'ink')).toBe('#0B2A4A')
+    expect(tok(l, 'muted')).toBe('#24507A')
+    expect(tok(l, 'tone-1')).toBe('#F2FCFF')
+    expect(tok(l, 'tone-3')).toBe('#1F86D6')
+    expect(tok(l, 'mark-mistake')).toBe('#F06A12')
+    for (const m of ['light', 'dark']) for (const t of AERO_EXTRA) expect(tok(mode('aero', m), t), `${m} ${t}`).toBeTruthy()
+    for (const m of ['light', 'dark']) expect(contrast(tok(mode('aero', m), 'ink')!, tok(mode('aero', m), 'surface')!)).toBeGreaterThanOrEqual(7)
+    for (const m of ['light', 'dark']) expect(contrast(tok(mode('aero', m), 'muted')!, tok(mode('aero', m), 'surface')!)).toBeGreaterThanOrEqual(4.5)
+  })
+  it('Aero sky layer ignores taps and is not in exported images', () => {
+    const sky = block(':root[data-style="aero"]::before')
+    expect(sky).toMatch(/pointer-events:\s*none/)
+    expect(sky).toMatch(/position:\s*fixed/)
+    expect(sky).toMatch(/z-index:\s*-1/)
+    expect(sky).toMatch(/var\(--sky\)/)
+    expect(readFileSync('src/ui/exportImage.ts', 'utf8')).not.toMatch(/--sky|--glass|::before/)
+  })
+  it('Aero uses the bundled Hind font, other styles keep Archivo', () => {
+    expect(css).toMatch(/font-family: 'Hind';[^}]*url\('\/fonts\/hind-latin-400\.woff2'\)/)
+    expect(tok(block(':root[data-style="aero"]'), 'font-ui')).toMatch(/^'Hind'/)
+    expect(tok(root, 'font-ui')).toMatch(/^'Archivo'/)
   })
   it('Blueprint and Concrete values', () => {
     expect(tok(mode('blueprint', 'dark'), 'bg')).toBe('#1F4E8C')
@@ -67,6 +95,7 @@ describe('style tokens', () => {
     expect(tok(shape('paper'), 'radius-button')).toBe('24px')
     expect(tok(shape('blueprint'), 'radius-row')).toBe('20px')
     for (const t of ['button', 'row', 'tile']) expect(tok(shape('concrete'), 'radius-' + t)).toBe('6px')
+    for (const t of ['button', 'row', 'tile']) expect(tok(shape('aero'), 'radius-' + t)).toBe('16px')
   })
   it('noise layer ignores taps and is not in exported images', () => {
     const noise = block(':root[data-style="concrete"]::before')

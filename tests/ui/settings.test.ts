@@ -48,12 +48,15 @@ describe('settings and accents', () => {
   it('style row sets and saves the style', async () => {
     await mountSettings(root())
     const btns = [...root().querySelectorAll<HTMLElement>('[data-style-btn]')]
-    expect(btns.map(b => b.textContent)).toEqual(['Paper', 'Blueprint', 'Concrete'])
+    expect(btns.map(b => b.textContent)).toEqual(['Paper', 'Blueprint', 'Concrete', 'Aero'])
     expect(btns[0].getAttribute('aria-pressed')).toBe('true')
     btns[2].click(); await tick()
     expect((await loadSettings()).style).toBe('concrete')
     expect(document.documentElement.dataset.style).toBe('concrete')
-    expect(btns.map(b => b.getAttribute('aria-pressed'))).toEqual(['false', 'false', 'true'])
+    expect(btns.map(b => b.getAttribute('aria-pressed'))).toEqual(['false', 'false', 'true', 'false'])
+    btns[3].click(); await tick()
+    expect((await loadSettings()).style).toBe('aero')
+    expect(document.documentElement.dataset.style).toBe('aero')
   })
 
   it('line width row sets, saves and applies at once', async () => {
