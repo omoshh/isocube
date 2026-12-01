@@ -9,8 +9,8 @@ export const ACCENTS: { id: Accent; name: string; threshold: number }[] = [
   { id: 'sand', name: 'Sand', threshold: 200 },
 ]
 
-export type Style = 'paper' | 'blueprint' | 'concrete'
-export const STYLES: Style[] = ['paper', 'blueprint', 'concrete']
+export type Style = 'paper' | 'blueprint' | 'concrete' | 'aero'
+export const STYLES: Style[] = ['paper', 'blueprint', 'concrete', 'aero']
 
 /** Accents with too little contrast on a style's background, per mode. */
 const HIDDEN_ACCENTS: Partial<Record<`${Style}-${'light' | 'dark'}`, Accent[]>> = { 'blueprint-dark': ['red'] }

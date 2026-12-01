@@ -12,11 +12,20 @@ Do not copy Nothing's brand: no dot-matrix font, no Nothing red as the default a
 
 ## Styles and modes
 
-- Three styles: **Paper** (warm paper, black ink, the default), **Blueprint** (blue ink on pale blue paper), **Concrete** (grey, square-ish corners, a light noise behind the content).
+- Four styles: **Paper** (warm paper, black ink, the default), **Blueprint** (blue ink on pale blue paper), **Concrete** (grey, square-ish corners, a light noise behind the content), **Aero** (Frutiger Aero: a sky with bubbles and green hills behind glass cards, glossy buttons; canvas row I).
 - Each style has a light and a dark mode. Settings has two independent choices: style and mode (System, Light, Dark), plus the accent.
 - Every colour comes from a token (`--bg`, `--surface`, `--ink`, `--muted`, `--line`, `--grid-line`, `--guide`, `--tone-1..3`, `--view-cell`, `--mark-missing`, `--mark-mistake`) set per style and mode on `<html>` (`data-style`, `data-theme`). The table below gives the Paper values.
 - Radius tokens per style: `--radius-button` (24, Concrete 6), `--radius-row` (20, Concrete 6), `--radius-tile` (16, Concrete 6). Panels use the row radius, cards the tile radius, buttons, pills and the tool bar the button radius.
 - The accent is a separate setting and is the same in every style and mode.
+
+### Aero
+
+- Source: canvas row I, "Frutiger Aero liquid glass on D layouts" (https://claude.ai/artifact/BzZ9eJSxWJw74raoqGyUiP). The canvas shows light only; the dark mode (night sky, dark hills) is our own.
+- Font: **Hind** 400–700 (bundled, `public/fonts/hind-latin-*.woff2`, licence `public/licences/OFL-Hind.txt`). Aero sets `--font-ui` to Hind and `--stretch-display` to 100%. The other styles keep Archivo.
+- Radius 16 for buttons, rows and tiles. Top-bar buttons are round.
+- Extra tokens (Aero blocks only): `--glass`, `--glass-border`, `--glass-shadow` (cards, panels, outline buttons: a white gradient with a split at 48/52 %, a white edge, background blur); `--gloss` + `--gloss-shadow` (a shine laid over the accent: Continue, Check, last level, selected tool); `--gloss-ink`, `--gloss-ink-shadow`, `--on-gloss-ink` (a blue gloss with white text that replaces every ink fill: tool bar, complete level, result bar, selected buttons); `--sky` (the fixed background layer: gradient, sun glow, light rays, bubbles, hills at the bottom 18 % of the screen).
+- The sky layer is CSS on `<html>` only (`pointer-events: none`), so it never blocks taps and never shows in exported images. Exports use `--bg`.
+- Aero light colours: `bg #A8E0FB`, `surface #E6F6FE`, `ink #0B2A4A`, `muted #24507A`, tones `#F2FCFF / #7FC6F0 / #1F86D6`, marks `#0A66D9` (missing) and `#F06A12` (mistake). Dark values are in `tokens.css`. No accent is hidden in Aero.
 
 ## Glyph and app icon
 

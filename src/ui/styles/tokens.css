@@ -1,4 +1,9 @@
 @font-face { font-family: 'Archivo'; font-weight: 100 900; font-stretch: 62% 125%; font-display: swap; src: url('/fonts/archivo-latin-wdth-normal.woff2') format('woff2'); }
+/* Aero only: Hind (OFL, public/licences/OFL-Hind.txt). The browser loads it only when a rule uses it. */
+@font-face { font-family: 'Hind'; font-weight: 400; font-display: swap; src: url('/fonts/hind-latin-400.woff2') format('woff2'); }
+@font-face { font-family: 'Hind'; font-weight: 500; font-display: swap; src: url('/fonts/hind-latin-500.woff2') format('woff2'); }
+@font-face { font-family: 'Hind'; font-weight: 600; font-display: swap; src: url('/fonts/hind-latin-600.woff2') format('woff2'); }
+@font-face { font-family: 'Hind'; font-weight: 700; font-display: swap; src: url('/fonts/hind-latin-700.woff2') format('woff2'); }
 
 :root {
   --accent-yellow: #FFD23F;
@@ -144,6 +149,69 @@
   --mark-mistake: #FF7A45;
 }
 
+/* Aero (canvas row I, "Frutiger Aero liquid glass"): sky, bubbles and hills behind glass cards.
+   The colour tokens are the opaque look of a card; the extra tokens give the glass and the gloss:
+   --glass, --glass-border, --glass-shadow  cards, panels and outline buttons
+   --gloss, --gloss-shadow                  a shine laid over an accent fill (background: var(--gloss), var(--accent))
+   --gloss-ink, --gloss-ink-shadow          the blue gloss that replaces every ink fill (tool bar, complete level, result bar)
+   --on-gloss-ink                           text and icons on --gloss-ink
+   --sky                                    the screen background layer */
+:root[data-style="aero"][data-theme="light"] {
+  --bg: #A8E0FB;
+  --surface: #E6F6FE;
+  --ink: #0B2A4A;
+  --muted: #24507A;
+  --line: #A6CDE8;
+  --grid-line: #9CC8E6;
+  --guide: #3C83BC;
+  --tone-1: #F2FCFF;
+  --tone-2: #7FC6F0;
+  --tone-3: #1F86D6;
+  --view-cell: #D4EEFB;
+  --mark-missing: #0A66D9;
+  --mark-mistake: #F06A12;
+  --glass: linear-gradient(180deg, rgba(255, 255, 255, .72) 0%, rgba(255, 255, 255, .38) 48%, rgba(255, 255, 255, .22) 52%, rgba(255, 255, 255, .34) 100%);
+  --glass-border: rgba(255, 255, 255, .85);
+  --glass-shadow: inset 0 1px 0 rgba(255, 255, 255, .95), inset 0 -8px 16px rgba(120, 200, 255, .18), 0 6px 18px rgba(10, 70, 140, .18);
+  --gloss: linear-gradient(180deg, rgba(255, 255, 255, .62) 0%, rgba(255, 255, 255, .14) 48%, rgba(0, 40, 60, .08) 52%, rgba(255, 255, 255, .12) 100%);
+  --gloss-shadow: inset 0 1px 0 rgba(255, 255, 255, .95), inset 0 -6px 12px rgba(255, 255, 255, .35), 0 6px 16px rgba(10, 70, 140, .25);
+  --gloss-ink: linear-gradient(180deg, #6CC4FF 0%, #1E8EEA 48%, #0A6CD0 52%, #2A9BF0 100%);
+  --gloss-ink-shadow: inset 0 1px 0 rgba(255, 255, 255, .85), inset 0 -6px 12px rgba(150, 230, 255, .35), 0 4px 12px rgba(10, 80, 170, .35);
+  --on-gloss-ink: #FFFFFF;
+  --sky: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 390 844' preserveAspectRatio='xMidYMid slice'%3E%3Cdefs%3E%3CradialGradient id='b' cx='40%25' cy='35%25' r='65%25'%3E%3Cstop offset='0' stop-color='%23fff' stop-opacity='0.55'/%3E%3Cstop offset='.55' stop-color='%23BFEFFF' stop-opacity='0.12'/%3E%3Cstop offset='.9' stop-color='%238FD8FF' stop-opacity='0.30'/%3E%3Cstop offset='1' stop-color='%23fff' stop-opacity='0.75'/%3E%3C/radialGradient%3E%3C/defs%3E%3Cg fill='%23fff' opacity='0.14'%3E%3Cpolygon points='0,0 120,0 390,520 330,560'/%3E%3Cpolygon points='160,0 210,0 390,300 390,360'/%3E%3Cpolygon points='0,90 0,150 260,844 200,844'/%3E%3C/g%3E%3Ccircle cx='318' cy='96' r='34' fill='url(%23b)' stroke='%23fff' stroke-opacity='0.70'/%3E%3Cellipse cx='306.1' cy='80.7' rx='12.9' ry='6.8' fill='%23fff' fill-opacity='0.80' transform='rotate(-30 306.1 80.7)'/%3E%3Ccircle cx='352' cy='190' r='14' fill='url(%23b)' stroke='%23fff' stroke-opacity='0.70'/%3E%3Cellipse cx='347.1' cy='183.7' rx='5.3' ry='2.8' fill='%23fff' fill-opacity='0.80' transform='rotate(-30 347.1 183.7)'/%3E%3Ccircle cx='40' cy='250' r='22' fill='url(%23b)' stroke='%23fff' stroke-opacity='0.70'/%3E%3Cellipse cx='32.3' cy='240.1' rx='8.4' ry='4.4' fill='%23fff' fill-opacity='0.80' transform='rotate(-30 32.3 240.1)'/%3E%3Ccircle cx='300' cy='420' r='52' fill='url(%23b)' stroke='%23fff' stroke-opacity='0.70'/%3E%3Cellipse cx='281.8' cy='396.6' rx='19.8' ry='10.4' fill='%23fff' fill-opacity='0.80' transform='rotate(-30 281.8 396.6)'/%3E%3Ccircle cx='24' cy='520' r='30' fill='url(%23b)' stroke='%23fff' stroke-opacity='0.70'/%3E%3Cellipse cx='13.5' cy='506.5' rx='11.4' ry='6.0' fill='%23fff' fill-opacity='0.80' transform='rotate(-30 13.5 506.5)'/%3E%3Ccircle cx='200' cy='600' r='18' fill='url(%23b)' stroke='%23fff' stroke-opacity='0.70'/%3E%3Cellipse cx='193.7' cy='591.9' rx='6.8' ry='3.6' fill='%23fff' fill-opacity='0.80' transform='rotate(-30 193.7 591.9)'/%3E%3Ccircle cx='360' cy='700' r='40' fill='url(%23b)' stroke='%23fff' stroke-opacity='0.70'/%3E%3Cellipse cx='346.0' cy='682.0' rx='15.2' ry='8.0' fill='%23fff' fill-opacity='0.80' transform='rotate(-30 346.0 682.0)'/%3E%3Ccircle cx='90' cy='760' r='24' fill='url(%23b)' stroke='%23fff' stroke-opacity='0.70'/%3E%3Cellipse cx='81.6' cy='749.2' rx='9.1' ry='4.8' fill='%23fff' fill-opacity='0.80' transform='rotate(-30 81.6 749.2)'/%3E%3Ccircle cx='250' cy='300' r='10' fill='url(%23b)' stroke='%23fff' stroke-opacity='0.70'/%3E%3Cellipse cx='246.5' cy='295.5' rx='3.8' ry='2.0' fill='%23fff' fill-opacity='0.80' transform='rotate(-30 246.5 295.5)'/%3E%3Ccircle cx='130' cy='180' r='12' fill='url(%23b)' stroke='%23fff' stroke-opacity='0.70'/%3E%3Cellipse cx='125.8' cy='174.6' rx='4.6' ry='2.4' fill='%23fff' fill-opacity='0.80' transform='rotate(-30 125.8 174.6)'/%3E%3C/svg%3E") center / cover no-repeat,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 430 240' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='h' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23B6F27A'/%3E%3Cstop offset='1' stop-color='%232E9E3E'/%3E%3C/linearGradient%3E%3ClinearGradient id='k' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%237FDC5A'/%3E%3Cstop offset='1' stop-color='%231F7F34'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M0 80 C 110 20 230 70 430 0 L 430 240 L 0 240 Z' fill='url(%23h)'/%3E%3Cpath d='M0 150 C 140 100 280 180 430 120 L 430 240 L 0 240 Z' fill='url(%23k)'/%3E%3Cpath d='M0 80 C 110 20 230 70 430 0' fill='none' stroke='%23fff' stroke-opacity='.7' stroke-width='2'/%3E%3C/svg%3E") bottom / 100% 18vh no-repeat,
+    radial-gradient(120% 60% at 15% 4%, rgba(255, 255, 255, .95), rgba(255, 255, 255, .25) 40%, rgba(255, 255, 255, 0) 100%),
+    linear-gradient(180deg, #DDF4FF 0%, #A8E0FB 30%, #62BFF0 65%, #2C93DB 100%);
+}
+
+:root[data-style="aero"][data-theme="dark"] {
+  --bg: #0D3460;
+  --surface: #16426B;
+  --ink: #EAF7FF;
+  --muted: #A9D2EE;
+  --line: #2F6491;
+  --grid-line: #3A6E9B;
+  --guide: #8CC4EA;
+  --tone-1: #1E4E7A;
+  --tone-2: #4FA3DB;
+  --tone-3: #CFEFFF;
+  --view-cell: #1A4670;
+  --mark-missing: #7FE3FF;
+  --mark-mistake: #FF8A4C;
+  --glass: linear-gradient(180deg, rgba(255, 255, 255, .24) 0%, rgba(255, 255, 255, .11) 48%, rgba(255, 255, 255, .05) 52%, rgba(255, 255, 255, .09) 100%);
+  --glass-border: rgba(255, 255, 255, .32);
+  --glass-shadow: inset 0 1px 0 rgba(255, 255, 255, .4), inset 0 -8px 16px rgba(120, 200, 255, .1), 0 6px 18px rgba(0, 10, 30, .4);
+  --gloss: linear-gradient(180deg, rgba(255, 255, 255, .55) 0%, rgba(255, 255, 255, .12) 48%, rgba(0, 20, 40, .12) 52%, rgba(255, 255, 255, .1) 100%);
+  --gloss-shadow: inset 0 1px 0 rgba(255, 255, 255, .8), inset 0 -6px 12px rgba(255, 255, 255, .25), 0 6px 16px rgba(0, 10, 30, .45);
+  --gloss-ink: linear-gradient(180deg, #6CC4FF 0%, #1E8EEA 48%, #0A6CD0 52%, #2A9BF0 100%);
+  --gloss-ink-shadow: inset 0 1px 0 rgba(255, 255, 255, .7), inset 0 -6px 12px rgba(150, 230, 255, .3), 0 4px 12px rgba(0, 10, 30, .45);
+  --on-gloss-ink: #FFFFFF;
+  --sky: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 390 844' preserveAspectRatio='xMidYMid slice'%3E%3Cdefs%3E%3CradialGradient id='b' cx='40%25' cy='35%25' r='65%25'%3E%3Cstop offset='0' stop-color='%23fff' stop-opacity='0.25'/%3E%3Cstop offset='.55' stop-color='%23BFEFFF' stop-opacity='0.05'/%3E%3Cstop offset='.9' stop-color='%238FD8FF' stop-opacity='0.14'/%3E%3Cstop offset='1' stop-color='%23fff' stop-opacity='0.34'/%3E%3C/radialGradient%3E%3C/defs%3E%3Cg fill='%23fff' opacity='0.06'%3E%3Cpolygon points='0,0 120,0 390,520 330,560'/%3E%3Cpolygon points='160,0 210,0 390,300 390,360'/%3E%3Cpolygon points='0,90 0,150 260,844 200,844'/%3E%3C/g%3E%3Ccircle cx='318' cy='96' r='34' fill='url(%23b)' stroke='%23fff' stroke-opacity='0.32'/%3E%3Cellipse cx='306.1' cy='80.7' rx='12.9' ry='6.8' fill='%23fff' fill-opacity='0.36' transform='rotate(-30 306.1 80.7)'/%3E%3Ccircle cx='352' cy='190' r='14' fill='url(%23b)' stroke='%23fff' stroke-opacity='0.32'/%3E%3Cellipse cx='347.1' cy='183.7' rx='5.3' ry='2.8' fill='%23fff' fill-opacity='0.36' transform='rotate(-30 347.1 183.7)'/%3E%3Ccircle cx='40' cy='250' r='22' fill='url(%23b)' stroke='%23fff' stroke-opacity='0.32'/%3E%3Cellipse cx='32.3' cy='240.1' rx='8.4' ry='4.4' fill='%23fff' fill-opacity='0.36' transform='rotate(-30 32.3 240.1)'/%3E%3Ccircle cx='300' cy='420' r='52' fill='url(%23b)' stroke='%23fff' stroke-opacity='0.32'/%3E%3Cellipse cx='281.8' cy='396.6' rx='19.8' ry='10.4' fill='%23fff' fill-opacity='0.36' transform='rotate(-30 281.8 396.6)'/%3E%3Ccircle cx='24' cy='520' r='30' fill='url(%23b)' stroke='%23fff' stroke-opacity='0.32'/%3E%3Cellipse cx='13.5' cy='506.5' rx='11.4' ry='6.0' fill='%23fff' fill-opacity='0.36' transform='rotate(-30 13.5 506.5)'/%3E%3Ccircle cx='200' cy='600' r='18' fill='url(%23b)' stroke='%23fff' stroke-opacity='0.32'/%3E%3Cellipse cx='193.7' cy='591.9' rx='6.8' ry='3.6' fill='%23fff' fill-opacity='0.36' transform='rotate(-30 193.7 591.9)'/%3E%3Ccircle cx='360' cy='700' r='40' fill='url(%23b)' stroke='%23fff' stroke-opacity='0.32'/%3E%3Cellipse cx='346.0' cy='682.0' rx='15.2' ry='8.0' fill='%23fff' fill-opacity='0.36' transform='rotate(-30 346.0 682.0)'/%3E%3Ccircle cx='90' cy='760' r='24' fill='url(%23b)' stroke='%23fff' stroke-opacity='0.32'/%3E%3Cellipse cx='81.6' cy='749.2' rx='9.1' ry='4.8' fill='%23fff' fill-opacity='0.36' transform='rotate(-30 81.6 749.2)'/%3E%3Ccircle cx='250' cy='300' r='10' fill='url(%23b)' stroke='%23fff' stroke-opacity='0.32'/%3E%3Cellipse cx='246.5' cy='295.5' rx='3.8' ry='2.0' fill='%23fff' fill-opacity='0.36' transform='rotate(-30 246.5 295.5)'/%3E%3Ccircle cx='130' cy='180' r='12' fill='url(%23b)' stroke='%23fff' stroke-opacity='0.32'/%3E%3Cellipse cx='125.8' cy='174.6' rx='4.6' ry='2.4' fill='%23fff' fill-opacity='0.36' transform='rotate(-30 125.8 174.6)'/%3E%3C/svg%3E") center / cover no-repeat,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 430 240' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='h' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%232F8A45'/%3E%3Cstop offset='1' stop-color='%230E3F22'/%3E%3C/linearGradient%3E%3ClinearGradient id='k' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%2322703A'/%3E%3Cstop offset='1' stop-color='%23082C17'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M0 80 C 110 20 230 70 430 0 L 430 240 L 0 240 Z' fill='url(%23h)'/%3E%3Cpath d='M0 150 C 140 100 280 180 430 120 L 430 240 L 0 240 Z' fill='url(%23k)'/%3E%3Cpath d='M0 80 C 110 20 230 70 430 0' fill='none' stroke='%23fff' stroke-opacity='.25' stroke-width='2'/%3E%3C/svg%3E") bottom / 100% 18vh no-repeat,
+    radial-gradient(120% 60% at 15% 4%, rgba(140, 220, 255, .35), rgba(140, 220, 255, .08) 40%, rgba(140, 220, 255, 0) 100%),
+    linear-gradient(180deg, #0A2547 0%, #0D3460 35%, #11467D 70%, #155A99 100%);
+}
+
 :root[data-style="paper"] {
   --radius-button: 24px;
   --radius-row: 20px;
@@ -160,6 +228,20 @@
   --radius-button: 6px;
   --radius-row: 6px;
   --radius-tile: 6px;
+}
+
+:root[data-style="aero"] {
+  --radius-button: 16px;
+  --radius-row: 16px;
+  --radius-tile: 16px;
+  --font-ui: 'Hind', 'Segoe UI', system-ui, sans-serif;
+  --stretch-display: 100%; /* Hind has one width */
+}
+
+/* Aero only: the sky layer behind the content. Pure CSS on the page, so exported images (built from drawing data) never contain it. */
+:root[data-style="aero"]::before {
+  content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background: var(--sky);
 }
 
 /* Concrete only: a light noise layer behind the content. Pure CSS on the page, so exported images (built from drawing data) never contain it. */

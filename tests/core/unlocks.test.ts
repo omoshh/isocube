@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { accentUnlocked, hiddenAccents, nextAccent, shownAccent, solvedCount } from '../../src/core/unlocks'
+import { STYLES, accentUnlocked, hiddenAccents, nextAccent, shownAccent, solvedCount } from '../../src/core/unlocks'
 
 describe('accentRules', () => {
   it('unlocks by threshold', () => {
@@ -33,6 +33,11 @@ describe('hidden accents per style', () => {
     expect(hiddenAccents('blueprint', 'light')).toEqual([])
     expect(hiddenAccents('paper', 'dark')).toEqual([])
     expect(hiddenAccents('concrete', 'dark')).toEqual([])
+    expect(hiddenAccents('aero', 'light')).toEqual([])
+    expect(hiddenAccents('aero', 'dark')).toEqual([])
+  })
+  it('Aero is the fourth style', () => {
+    expect(STYLES).toEqual(['paper', 'blueprint', 'concrete', 'aero'])
   })
   it('shownAccent falls back to yellow when hidden', () => {
     expect(shownAccent('red', 'blueprint', 'dark')).toBe('yellow')
